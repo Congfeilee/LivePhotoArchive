@@ -77,19 +77,24 @@ jobs:
         with:
           path: packages
           merge-multiple: true
-      - name: Register, switch, exercise COM and restore a Mac archive on Windows
-        shell: pwsh
+      - name: Extract both portable packages and build the test harness
         working-directory: Windows
         run: |
-          $ErrorActionPreference = 'Stop'
-          Expand-Archive ../packages/*-net48-x64.zip artifacts/net48
-          Expand-Archive ../packages/*-Windows-x64.zip artifacts/net10
-          dotnet build LivePhotoArchive.slnx -c Release -p:Framework48=true
-          if ($LASTEXITCODE) { throw 'Build failed' }
-          ./Tests/bin/Release/net48/Tests.exe --restore-test ../packages/synthetic.livepa artifacts/restored
-          if ($LASTEXITCODE) { throw 'Cross-platform restore failed' }
-          ./ShellTests/bin/Release/net48/ShellTests.exe ../packages/synthetic.livepa artifacts/net48 artifacts/net10
-          if ($LASTEXITCODE) { throw 'Shell registration failed' }
+          Expand-Archive ../packages/LivePhotoArchive-0.5.0-Windows-net48-x64.zip artifacts/net48
+          Expand-Archive ../packages/LivePhotoArchive-0.5.0-Windows-x64.zip artifacts/net10
+          dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature
+          dotnet build LivePhotoArchive.slnx -c Release -p:Framework48=true -v:q 2>&1 | Tee-Object -Variable result
+          if ($LASTEXITCODE) { Write-Output "::error::$(($result | Select-Object -First 4) -join ' ')"; exit 1 }
+      - name: Restore the Mac archive on Windows
+        working-directory: Windows
+        run: |
+          ./Tests/bin/Release/net48/Tests.exe --restore-test ../packages/synthetic.livepa artifacts/restored 2>&1 | Tee-Object -Variable result
+          if ($LASTEXITCODE) { Write-Output "::error::$(($result | Select-Object -First 4) -join ' ')"; exit 1 }
+      - name: Register, switch and exercise Shell COM on a clean profile
+        working-directory: Windows
+        run: |
+          ./ShellTests/bin/Release/net48/ShellTests.exe ../packages/synthetic.livepa artifacts/net48 artifacts/net10 2>&1 | Tee-Object -Variable result
+          if ($LASTEXITCODE) { Write-Output "::error::$(($result | Select-Object -Last 12) -join ' ')"; exit 1 }
   publish:
     if: github.ref == 'refs/tags/v0.5.0'
     needs: integration

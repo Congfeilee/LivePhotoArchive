@@ -68,7 +68,12 @@ internal static class Program
         return handler;
     }
     [STAThread]
-    static void Main(string[] args)
+    static int Main(string[] args)
+    {
+        try { Test(args); return 0; }
+        catch (Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+    static void Test(string[] args)
     {
         Application.OleRequired();
         var path = Path.GetFullPath(args[0]);
