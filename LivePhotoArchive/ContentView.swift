@@ -227,7 +227,8 @@ struct ContentView: View {
           Button("查看操作记录") { NSWorkspace.shared.activateFileViewerSelecting([report]) }
         }
         if let output = model.output { Button("打开输出文件夹") { NSWorkspace.shared.open(output) } }
-        Text("v0.3 · 本地处理").font(.caption2).foregroundStyle(.secondary)
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+        Text("v\(version) · 本地处理").font(.caption2).foregroundStyle(.secondary)
       }.padding(14)
     }.frame(minWidth: 960, minHeight: 660)
   }
