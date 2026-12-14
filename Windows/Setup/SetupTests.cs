@@ -126,6 +126,26 @@ namespace LivePhotoArchive.Setup
                 Verify(called == optIn && form.Hint.Text.Contains("注册失败") == optIn && Directory.Exists(form.LocationBox.Text),
                     optIn ? "Registration failure offers recovery" : "Opt-out skips registration");
             }
+            // This machine is discarded after the build. Local tests must preserve the user's associations.
+            if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
+                Environment.GetEnvironmentVariable("LIVEPA_CLEAN_VM") == "1")
+            {
+                using (var form = Show(() => new[] { Status.Available, Status.Available, Status.Available }, links, prompts, true))
+                {
+                    form.LocationBox.Text = Path.Combine(parent, "fresh-profile");
+                    form.InstallButton.PerformClick();
+                    var location = Microsoft.Win32.Registry.GetValue(
+                        @"HKEY_CURRENT_USER\Software\LivePhotoArchive\Explorer", "Location", null) as string;
+                    Verify(location != null && location.TrimEnd('\\') == form.LocationBox.Text, "Automatic Explorer registration in a clean VM");
+                    using (var extension = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Classes\.livepa"))
+                    {
+                        Verify(extension.OpenSubKey("DefaultIcon").GetValue("").ToString() ==
+                            "\"" + Path.Combine(location, "LivePhotoArchive.exe") + "\",0", "Installed document icon");
+                        foreach (var key in new[] { "{E357FCCD-A995-4576-B01F-234630154E96}", "{8895B1C6-B41F-4C1C-A562-0D564250836F}" })
+                            Verify(extension.OpenSubKey(@"ShellEx\" + key).GetValue("") != null, "Installed Shell handler " + key);
+                    }
+                }
+            }
             Console.WriteLine("Installed to " + folder);
         }
         [STAThread]

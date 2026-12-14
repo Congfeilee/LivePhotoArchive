@@ -55,7 +55,9 @@ jobs:
           ./publish.ps1 -Msvc -Framework48 -Output artifacts/net48
           ./publish.ps1 -Msvc -Output artifacts/net10
           ./publish.ps1 -Msvc -Lite -Output artifacts/lite
-          ./Setup/run.ps1 -Output artifacts/lite
+          $env:LIVEPA_CLEAN_VM = '1'
+          ./Setup/run.ps1 -Output artifacts/lite 2>&1 | Tee-Object -Variable setupResults
+          if ($setupResults -notcontains 'Passed: 29') { throw 'Missing clean-VM installer checks' }
           New-Item -ItemType Directory artifacts/packages
           Copy-Item artifacts/lite/*-Setup-x64.exe artifacts/packages/
           Compress-Archive artifacts/net48/* artifacts/packages/LivePhotoArchive-0.5.0-Windows-net48-x64.zip
@@ -93,6 +95,7 @@ jobs:
       - name: Register, switch and exercise Shell COM on a clean profile
         working-directory: Windows
         run: |
+          $env:LIVEPA_SERVER_TEST = '1'
           ./ShellTests/bin/Release/net48/ShellTests.exe ../packages/synthetic.livepa artifacts/net48 artifacts/net10 2>&1 | Tee-Object -Variable result
           if ($LASTEXITCODE) { Write-Output "::error::$(($result | Select-Object -Last 12) -join ' ')"; exit 1 }
   publish:

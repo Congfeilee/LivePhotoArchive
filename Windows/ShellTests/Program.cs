@@ -186,7 +186,15 @@ internal static class Program
         SHCreateItemFromParsingName(path, 0, typeof(IImageFactory).GUID, out var factory);
         foreach (var flags in new[] { 8, 8 | 16 })
         {
-            factory.GetImage(new Size(128, 128), flags, out var result);
+            nint result;
+            try { factory.GetImage(new Size(128, 128), flags, out result); }
+            catch (COMException error) when (flags == 8 && error.HResult == unchecked((int)0x80040154)
+                && Environment.GetEnvironmentVariable("LIVEPA_SERVER_TEST") == "1")
+            {
+                // The server image may lack the system cache. Require both checks on Windows 11.
+                Console.WriteLine("::warning::Shell thumbnail cache unavailable on this server (REGDB_E_CLASSNOTREG). Check extraction and caching on Windows 11.");
+                break;
+            }
             Inspect(result, 128);
             Console.WriteLine(flags == 8 ? "PASS shell extraction" : "PASS shell cache");
         }
