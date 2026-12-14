@@ -34,8 +34,6 @@
 				<key>public.filename-extension</key>
 				<array>
 					<string>livepa</string>
-					<string>livephotoarchive</string>
-					<string>lpa</string>
 				</array>
 				<key>public.mime-type</key>
 				<array>

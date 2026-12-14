@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework Condition="'$(Framework48)' == 'true'">net48</TargetFramework>
+    <AssemblyName>LivePhotoArchive.Core</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MetadataExtractor" Version="2.9.1" />
+    <PackageReference Condition="'$(Framework48)' == 'true'" Include="System.Text.Json" Version="10.0.16" />
+  </ItemGroup>
+</Project>

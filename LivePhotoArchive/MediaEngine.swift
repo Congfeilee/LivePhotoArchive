@@ -132,7 +132,8 @@ enum MediaEngine {
     if type?.conforms(to: .movie) == true { return "视频" }
     return "其他文件"
   }
-  static func scan(_ root: URL, progress: @escaping @Sendable (String) -> Void = { _ in })
+  static func scan(_ root: URL, includeChildren: Bool = false,
+    progress: @escaping @Sendable (String) -> Void = { _ in })
     async throws -> ScanResult
   {
     var warnings: [String] = []
@@ -170,7 +171,7 @@ enum MediaEngine {
             continue
           }
           if values.isDirectory == true {
-            pending.append(url)
+            if includeChildren && directory == root { pending.append(url) }
           } else if values.isRegularFile == true {
             files.append(url)
           }
@@ -178,8 +179,12 @@ enum MediaEngine {
       }
     }
     files.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
-    var photos: [String: [URL]] = [:]
-    var videos: [String: [URL]] = [:]
+    struct PairKey: Hashable {
+      let directory: String
+      let id: String
+    }
+    var photos: [PairKey: [URL]] = [:]
+    var videos: [PairKey: [URL]] = [:]
     var identifiers: [URL: String] = [:]
     var kinds: [URL: String] = [:]
     var notes: [URL: String] = [:]
@@ -189,13 +194,13 @@ enum MediaEngine {
       let kind = classify(url)
       kinds[url] = kind
       if kind == "照片", let id = photoID(url) {
-        photos[id, default: []].append(url)
+        photos[PairKey(directory: url.deletingLastPathComponent().path, id: id), default: []].append(url)
         identifiers[url] = id
       }
       if kind == "视频" {
         do {
           if let id = try await movieID(url) {
-            videos[id, default: []].append(url)
+            videos[PairKey(directory: url.deletingLastPathComponent().path, id: id), default: []].append(url)
             identifiers[url] = id
           }
         } catch {
@@ -213,9 +218,13 @@ enum MediaEngine {
     }
     var consumed = Set<URL>()
     var items: [MediaItem] = []
-    for id in Set(photos.keys).union(videos.keys).sorted() {
-      let p = photos[id] ?? []
-      let v = videos[id] ?? []
+    let keys = Set(photos.keys).union(videos.keys).sorted {
+      ($0.directory, $0.id) < ($1.directory, $1.id)
+    }
+    for key in keys {
+      let id = key.id
+      let p = photos[key] ?? []
+      let v = videos[key] ?? []
       var validated = false
       if p.count == 1 && v.count == 1 {
         validated = await isNativeLivePhoto(photo: p[0], video: v[0])

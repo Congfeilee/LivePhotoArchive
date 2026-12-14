@@ -26,7 +26,12 @@ import Foundation
       destination: input.appendingPathComponent("standalone.jpg"))
     try Data("sidecar retained".utf8).write(to: input.appendingPathComponent("TEST_001.AAE"))
     try Data("unknown retained".utf8).write(to: input.appendingPathComponent("notes.bin"))
-    let scan = try await MediaEngine.scan(input)
+    let shallow = try await MediaEngine.scan(input)
+    try require(shallow.fileCount == 5, "default scan stays in the selected directory")
+    let nested = input.appendingPathComponent("AirDrop/Nested")
+    try fm.createDirectory(at: nested, withIntermediateDirectories: true)
+    try Data().write(to: nested.appendingPathComponent("ignored.txt"))
+    let scan = try await MediaEngine.scan(input, includeChildren: true)
     try require(scan.fileCount == 7, "seven input files")
     try require(scan.items.filter { $0.kind == "实况照片" }.count == 2, "two sample pairs")
     try require(scan.items.count == 5, "standalone and unknown retained")
@@ -113,10 +118,16 @@ import Foundation
       legacyScan, parent: base.appendingPathComponent("LegacyRestored"), reverse: true,
       layout: .flat)
     try require(
-      legacyScan.items.count == 3 && legacyScan.items.allSatisfy { $0.kind == "存档" }
+      legacyScan.items.count == 3 && legacyScan.items.filter { $0.kind == "存档" }.count == 1
         && legacyResult.report.entries.count == 3
         && legacyResult.report.entries.allSatisfy { $0.error == nil },
-      "old suffixes and uppercase LIVEPA restore")
+      "only uppercase LIVEPA recognized")
+    for ext in ["lpa", "livephotoarchive"] {
+      let old = legacyRoot.appendingPathComponent("sample." + ext)
+      try require((try? ArchiveIO.manifest(old)) == nil, "reject renamed archive")
+      let copy = legacyResult.outputURL.appendingPathComponent(old.lastPathComponent)
+      try require(fm.contentsEqual(atPath: old.path, andPath: copy.path), "keep old files intact")
+    }
     // System artifacts are skipped without deleting sources. Genuine hidden inputs stay.
     let metadataRoot = base.appendingPathComponent("Metadata")
     try fm.createDirectory(at: metadataRoot, withIntermediateDirectories: true)
@@ -229,13 +240,13 @@ import Foundation
     let archives = packedScan.items.filter { $0.kind == "存档" }.map { $0.files[0] }
     var bytes = try Data(contentsOf: archives[0])
     bytes[70] ^= 0xff
-    let corrupt = base.appendingPathComponent("corrupt.lpa")
+    let corrupt = base.appendingPathComponent("corrupt.livepa")
     try bytes.write(to: corrupt)
     do {
       _ = try ArchiveIO.unpack(corrupt, into: base.appendingPathComponent("bad-unpack"))
       throw ArchiveFailure("TEST FAILED — corruption accepted")
     } catch { if error.localizedDescription.contains("TEST FAILED") { throw error } }
-    let truncated = base.appendingPathComponent("truncated.lpa")
+    let truncated = base.appendingPathComponent("truncated.livepa")
     try bytes.prefix(100).write(to: truncated)
     do {
       _ = try ArchiveIO.manifest(truncated)

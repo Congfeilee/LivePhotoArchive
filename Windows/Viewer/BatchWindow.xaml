@@ -1,0 +1,118 @@
+<Window x:Class="LivePhotoArchive.Viewer.BatchWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:LivePhotoArchive.Viewer"
+ Width="1100" Height="766" MinWidth="910" MinHeight="640" WindowStartupLocation="CenterScreen" Title="实况照片归档" Icon="/LivePhotoArchive;component/AppIcon.png"
+ FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" Background="#F7F7F8" Foreground="#20242A" UseLayoutRounding="True" AllowDrop="True" Drop="DropFiles" PreviewKeyDown="WorkspaceKey">
+ <Window.Resources>
+  <ResourceDictionary>
+   <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="Theme.xaml"/></ResourceDictionary.MergedDictionaries>
+   <Style x:Key="Segment" TargetType="ListBoxItem">
+    <Setter Property="Cursor" Value="Hand"/><Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+     <Border x:Name="Tile" CornerRadius="5" Background="Transparent" Margin="2" Padding="6,4"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="#F2F3F5"/></Trigger>
+      <Trigger Property="IsSelected" Value="True"><Setter TargetName="Tile" Property="Background" Value="White"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+   </Style>
+   <Style x:Key="Detail" TargetType="TextBox">
+    <Setter Property="Background" Value="Transparent"/><Setter Property="IsReadOnly" Value="True"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Foreground" Value="{StaticResource Dim}"/><Setter Property="FontSize" Value="12"/><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="-2,2,0,0"/><Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+   </Style>
+  </ResourceDictionary>
+ </Window.Resources>
+ <Grid Background="#F7F7F8">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <StackPanel x:Name="OptionsRow" Margin="22,14,22,12">
+   <StackPanel Orientation="Horizontal">
+    <Image Source="AppIcon.png" Width="32" Height="32"/>
+    <TextBlock Text="实况照片归档" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,24,0"/>
+    <Border Background="#E3E5E9" CornerRadius="7" Width="238" Margin="0,0,20,0">
+     <ListBox x:Name="ModeBox" BorderThickness="0" Background="Transparent" SelectedIndex="0" FontSize="13" ItemContainerStyle="{StaticResource Segment}" SelectionChanged="ModeChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+      <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+      <ListBoxItem Content="归档为 .livepa"/><ListBoxItem Content="还原原片"/>
+     </ListBox>
+    </Border>
+    <StackPanel x:Name="LayoutRow" Orientation="Horizontal" Visibility="Collapsed"><TextBlock Text="输出布局" VerticalAlignment="Center" Margin="0,0,10,0"/><ComboBox x:Name="LayoutBox" FontSize="13" Width="208" VerticalContentAlignment="Center" SelectedIndex="0" SelectionChanged="ModeChanged"><ComboBoxItem Content="平铺原始文件"/><ComboBoxItem Content="相机目录 DCIM/100CANON"/></ComboBox></StackPanel>
+   </StackPanel>
+   <TextBlock x:Name="CameraNote" Text="相机模式会识别所选目录层级，直接写入 DCIM/100CANON。" Foreground="#9D5607" Visibility="Collapsed" Margin="0,9,0,0" FontSize="12"/>
+  </StackPanel>
+  <Grid Grid.Row="1" x:Name="InputRow" Margin="22,0,22,16">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="140"/><ColumnDefinition/><ColumnDefinition Width="162"/></Grid.ColumnDefinitions>
+   <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="10"/><RowDefinition Height="36"/></Grid.RowDefinitions>
+   <Button x:Name="ChooseButton" Click="ChooseInput"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Foreground="{StaticResource Accent}" Text="&#xE8B7;"/><TextBlock Text="选择源文件夹"/></StackPanel></Button>
+   <Button x:Name="DestinationButton" Grid.Row="2" Click="ChooseOutput"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Foreground="{StaticResource Accent}" Text="&#xE838;"/><TextBlock Text="选择输出位置"/></StackPanel></Button>
+   <Border Grid.Column="1" Margin="12,0" Background="White" CornerRadius="6" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="10,0"><Grid>
+    <TextBlock x:Name="SourceHint" Text="选择或拖入要扫描的文件夹" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+    <TextBox x:Name="InputBox" Style="{StaticResource Detail}" VerticalContentAlignment="Center" TextChanged="InputChanged"/>
+   </Grid></Border>
+   <Border Grid.Column="1" Grid.Row="2" Margin="12,0" Background="White" CornerRadius="6" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="10,0"><Grid>
+    <TextBlock x:Name="DestinationHint" Text="选择保存结果的文件夹" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
+    <TextBox x:Name="OutputBox" Style="{StaticResource Detail}" VerticalContentAlignment="Center"/>
+   </Grid></Border>
+   <CheckBox Grid.Column="2" x:Name="IncludeChildFolders" HorizontalAlignment="Center" VerticalAlignment="Center" VerticalContentAlignment="Center" FontSize="13" Content="包含一级子文件夹" ToolTip="隔空投送文件夹只多扫描一层，各目录独立配对。"/>
+   <Button Grid.Column="2" Grid.Row="2" x:Name="RunButton" Content="开始归档" Style="{StaticResource Primary}" Click="RunClick" IsEnabled="False" ToolTip="处理所有扫描结果，包含未配对的普通文件。筛选只影响显示。"/>
+  </Grid>
+  <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,1">
+   <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="33*" MinWidth="312"/><ColumnDefinition Width="5"/><ColumnDefinition Width="67*" MinWidth="415"/></Grid.ColumnDefinitions>
+    <Grid Background="#F9FAFB">
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <StackPanel><DockPanel Margin="16,10,14,0"><Button DockPanel.Dock="Right" x:Name="ScanButton" Content="↻  重新扫描" Padding="7,4" FontSize="12" Background="Transparent" BorderBrush="Transparent" Click="ScanClick"/><TextBlock VerticalAlignment="Center" FontWeight="SemiBold" x:Name="ListTitle" Text="扫描结果"/></DockPanel>
+     <Border Margin="14,7,12,9" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="7" Padding="10,5">
+      <DockPanel><TextBlock Text="&#xE721;" Foreground="{StaticResource Dim}" Style="{StaticResource Glyph}"/>
+       <Grid><TextBlock x:Name="SearchHint" Text="筛选名称、类型或识别说明" Foreground="#808892" VerticalAlignment="Center" FontSize="13" Margin="2,0"/>
+        <TextBox x:Name="Search" Background="Transparent" BorderThickness="0" TextChanged="FilterChanged" VerticalContentAlignment="Center" ToolTip="只筛选列表，转换和还原仍处理全部扫描结果"/>
+       </Grid>
+      </DockPanel>
+     </Border>
+     </StackPanel>
+     <ListBox x:Name="Results" Grid.Row="1" Background="Transparent" BorderThickness="0" Margin="8,0,4,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingStackPanel.VirtualizationMode="Recycling" SelectionChanged="Selected" MouseDoubleClick="SeparatePreview">
+      <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+        <Border x:Name="Row" Padding="12,9" CornerRadius="7" Background="Transparent" Margin="0,1"><ContentPresenter/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#EEF0F4"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="#DDEEFF"/></Trigger></ControlTemplate.Triggers>
+       </ControlTemplate></Setter.Value></Setter>
+      </Style></ListBox.ItemContainerStyle>
+      <ListBox.ItemTemplate><DataTemplate>
+       <DockPanel><Grid Width="52" Height="44" Margin="0,0,10,0"><TextBlock Text="{Binding Glyph}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{Binding Ink}"/><Image Stretch="UniformToFill" Loaded="LoadThumbnail" DataContextChanged="ThumbnailChanged"/></Grid>
+        <StackPanel><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Summary}" Style="{StaticResource Caption}" Margin="0,3,0,0" ToolTip="{Binding Summary}"/></StackPanel>
+       </DockPanel>
+      </DataTemplate></ListBox.ItemTemplate>
+     </ListBox>
+     <StackPanel x:Name="ListEmpty" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center"><TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="#A6ADB6" FontSize="30" HorizontalAlignment="Center"/><TextBlock x:Name="EmptyHint" Style="{StaticResource Caption}" Text="选择或拖入文件夹开始扫描" Margin="0,10,0,0"/></StackPanel>
+    </Grid>
+    <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="Transparent" ShowsPreview="True"/>
+    <Border Grid.Column="1" Width="1" Background="{StaticResource Line}" IsHitTestVisible="False"/>
+    <Grid Grid.Column="2" Margin="20,18">
+     <StackPanel x:Name="EmptyPreview" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <TextBlock Text="&#xEB9F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="#9EA7B3" FontSize="48" HorizontalAlignment="Center"/>
+      <TextBlock Text="选择文件查看" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,16,0,5"/>
+      <TextBlock Text="识别和转换均不会修改源文件" Style="{StaticResource Caption}" HorizontalAlignment="Center"/>
+     </StackPanel>
+     <Grid x:Name="Details" Visibility="Collapsed">
+      <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <local:MediaPane x:Name="Surface"/>
+      <StackPanel Grid.Row="1" Margin="0,12,0,0">
+       <TextBlock x:Name="ItemName" FontWeight="SemiBold" FontSize="16" TextTrimming="CharacterEllipsis"/>
+       <TextBlock x:Name="Note" Style="{StaticResource Caption}" Margin="0,3" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+       <TextBox Visibility="Collapsed" x:Name="Identifier" Style="{StaticResource Detail}" FontFamily="Consolas"/>
+       <TextBox Visibility="Collapsed" x:Name="Paths" Style="{StaticResource Detail}"/>
+       <DockPanel Margin="0,8,0,0"><Button DockPanel.Dock="Right" Click="SeparatePreview" Content="独立预览" Margin="8,0,0,0"/><Button DockPanel.Dock="Right" Click="Reveal" Content="显示文件" ToolTip="{Binding Text, ElementName=Paths}"/><Border Background="#F5F7FA" CornerRadius="6" Padding="10,6" Margin="0,0,8,0"><TextBlock x:Name="OutputPreview" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/></Border></DockPanel>
+      </StackPanel>
+     </Grid>
+    </Grid>
+   </Grid>
+  </Border>
+  <Expander x:Name="Warnings" Grid.Row="3" Margin="20,6" Visibility="Collapsed" FontSize="12"><TextBox x:Name="WarningText" Style="{StaticResource Detail}" TextWrapping="Wrap" MaxHeight="74" VerticalScrollBarVisibility="Auto"/></Expander>
+  <Grid Grid.Row="4">
+   <ProgressBar x:Name="Progress" Height="3" VerticalAlignment="Top" Foreground="{StaticResource Accent}" Visibility="Collapsed"/>
+   <DockPanel Margin="18,11">
+    <Button x:Name="CancelButton" Visibility="Collapsed" Content="停止" Click="CancelClick" Margin="0,0,10,0"/>
+    <Button DockPanel.Dock="Right" Click="ConfigureExplorer" Content="资源管理器集成…" Padding="10,5" FontSize="12" Background="Transparent" BorderBrush="Transparent" Foreground="{StaticResource Dim}"/>
+    <Button x:Name="OutputButton" DockPanel.Dock="Right" Visibility="Collapsed" Content="打开输出文件夹" Click="OpenOutput" Padding="10,5" FontSize="12" Margin="0,0,8,0"/>
+    <Button x:Name="ReportButton" DockPanel.Dock="Right" Visibility="Collapsed" Content="查看操作记录" Click="OpenReport" Padding="10,5" FontSize="12" Margin="0,0,8,0"/>
+    <TextBlock x:Name="StatusText" Text="选择一个文件夹，扫描原始照片、视频或 .livepa 存档" FontSize="12" Foreground="#4A525C" VerticalAlignment="Center" TextWrapping="Wrap" MaxHeight="40" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+   </DockPanel>
+  </Grid>
+ </Grid>
+</Window>

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(Framework48)' == 'true'">net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>LivePhotoArchive</AssemblyName>
+    <ApplicationIcon>AppIcon.ico</ApplicationIcon>
+    <Version>0.5.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Integration/ExplorerIntegration.cs" Link="ExplorerIntegration.cs" />
+    <ProjectReference Include="../Core/Core.csproj" />
+    <InternalsVisibleTo Include="Tests" />
+    <Resource Include="AppIcon.png" />
+  </ItemGroup>
+</Project>

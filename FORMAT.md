@@ -1,6 +1,6 @@
 # LivePhotoArchive 格式草案 v1
 
-默认扩展名 `.livepa`，旧 `.livephotoarchive` 与 `.lpa` 作为读取兼容扩展名，Uniform Type Identifier 为 `cn.local.livephotoarchive.document`，MIME 为 `application/x-live-photo-archive`。这是项目自定容器，未声明为 Apple 或行业标准。
+唯一扩展名 `.livepa`（忽略大小写），Uniform Type Identifier 为 `cn.local.livephotoarchive.document`，MIME 为 `application/x-live-photo-archive`。这是项目自定容器，未声明为 Apple 或行业标准。
 
 ## ZIP 结构
 
@@ -65,7 +65,7 @@ Windows 客户端可以使用标准 ZIP 和 JSON 库解析相同结构，先呈�
 
 ## 版本与互操作
 
-v0.4.0 默认写入 `.livepa`。旧版 `.livephotoarchive` 和 `.lpa` 的 v1 容器内容不变，无需迁移。识别时必须验证清单和实际资源。同后缀的其他格式应保留为普通文件。`.livephoto`、`.livp` 不属于本格式。
+从 v0.5.0 起，只读取和写入 `.livepa`。其他扩展名的文件不解包。识别时必须验证清单和实际资源。同后缀的其他格式应保留为普通文件。`.livephoto`、`.livp` 不属于本格式。
 
 写入时请使用可回填的流，在本地文件头中填入最终 CRC32 和两项大小。不要依赖 data descriptor。无需额外创建目录条目。完整文件必须小于 4 GiB。资源顺序不限，以 `role` 为准。
 

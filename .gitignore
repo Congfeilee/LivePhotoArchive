@@ -35,3 +35,10 @@ LivePhoto-[Rr]eport.json
 *.livepa
 *.zip
 *.dmg
+
+# Windows .NET builds
+Windows/**/bin/
+Windows/**/obj/
+Windows/.vs/
+Windows/artifacts/
+*.csproj.user

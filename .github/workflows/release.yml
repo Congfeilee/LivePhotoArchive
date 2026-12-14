@@ -1,0 +1,114 @@
+name: Desktop release
+on:
+  push:
+    branches: [release-0.5.0]
+    tags: [v0.5.0]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile and run PhotoKit and archive tests
+        run: |
+          set -eo pipefail
+          ./scripts/test.sh | tee "$RUNNER_TEMP/results.log"
+          packed=$(sed -n 's/^PACKED //p' "$RUNNER_TEMP/results.log")
+          cp "$packed/TEST_001.livepa" synthetic.livepa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic
+          path: synthetic.livepa
+          if-no-files-found: error
+      - name: Package app and both Quick Look extensions
+        run: |
+          command -v xcodegen || brew install xcodegen
+          ./scripts/package-macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-release
+          path: build/*.dmg
+          if-no-files-found: error
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Package Windows x64 and test the installer
+        shell: pwsh
+        working-directory: Windows
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature
+          ./publish.ps1 -Msvc -Framework48 -Output artifacts/net48
+          ./publish.ps1 -Msvc -Output artifacts/net10
+          ./publish.ps1 -Msvc -Lite -Output artifacts/lite
+          ./Setup/run.ps1 -Output artifacts/lite
+          New-Item -ItemType Directory artifacts/packages
+          Copy-Item artifacts/lite/*-Setup-x64.exe artifacts/packages/
+          Compress-Archive artifacts/net48/* artifacts/packages/LivePhotoArchive-0.5.0-Windows-net48-x64.zip
+          Compress-Archive artifacts/net10/* artifacts/packages/LivePhotoArchive-0.5.0-Windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: Windows/artifacts/packages/*
+          if-no-files-found: error
+  integration:
+    needs: [mac, windows]
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Register, switch, exercise COM and restore a Mac archive on Windows
+        shell: pwsh
+        working-directory: Windows
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Expand-Archive ../packages/*-net48-x64.zip artifacts/net48
+          Expand-Archive ../packages/*-Windows-x64.zip artifacts/net10
+          dotnet build LivePhotoArchive.slnx -c Release -p:Framework48=true
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          ./Tests/bin/Release/net48/Tests.exe --restore-test ../packages/synthetic.livepa artifacts/restored
+          if ($LASTEXITCODE) { throw 'Cross-platform restore failed' }
+          ./ShellTests/bin/Release/net48/ShellTests.exe ../packages/synthetic.livepa artifacts/net48 artifacts/net10
+          if ($LASTEXITCODE) { throw 'Shell registration failed' }
+  publish:
+    if: github.ref == 'refs/tags/v0.5.0'
+    needs: integration
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-release'
+          path: packages
+          merge-multiple: true
+      - name: Publish verified binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd packages
+          test "$(ls -1 | wc -l)" -eq 4
+          sha256sum LivePhotoArchive-* > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title 'LivePhotoArchive 0.5.0' \
+            --notes 'Windows 和 macOS 统一了归档与还原界面。悬停播放，空格原位暂停，点击停止回到照片。Windows 精简安装器默认注册预览，Mac 内含两个访达扩展。仅支持 .livepa，旧存档请先用旧版还原。安装包未经发布者签名或 Apple 公证。请参阅 [安装和使用说明](https://github.com/Congfeilee/LivePhotoArchive#readme)。' \
+            LivePhotoArchive-* SHA256SUMS.txt

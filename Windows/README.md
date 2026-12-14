@@ -1,0 +1,39 @@
+# LivePhotoArchive 0.5.0 · Windows 11 x64
+
+[下载发行版](https://github.com/Congfeilee/LivePhotoArchive/releases) · [完整使用教程](https://github.com/Congfeilee/LivePhotoArchive#readme) · [测试记录](VALIDATION.md)
+
+## 开始使用
+
+- 便携版请先完整解压。自包含版自带 .NET 10，net48 版依赖系统的 .NET Framework 4.8 或 4.8.1。不同版本放在不同目录。
+- 精简安装版需要 [.NET 10 桌面运行时 x64](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)。缺少时按提示从微软下载安装，再点「重新检测」。[HEIF](https://apps.microsoft.com/detail/9pmmsr1cgpwg?hl=zh-CN) 和 [HEVC](https://apps.microsoft.com/detail/9nmzlz57r3t7?hl=zh-CN) 支持取决于系统解码器，HEVC 扩展可能收费。
+- 双击 `LivePhotoArchive.exe`。选择「归档为 .livepa」或「还原原片」，依次选择源文件夹、输出位置，核对路径后点「开始归档」或「开始还原」。源和输出目录必须独立。还原可选平铺或相机目录 `DCIM\100CANON`。
+- 默认只扫描当前层。隔空投送每组一个目录时，选共同父目录，勾选「包含一级子文件夹」并点「重新扫描」。仅在同一目录内配对。搜索只影响显示，处理时会复制扫描范围内的其他普通文件。只支持 `.livepa` 归档。
+- 拖入文件或按 `Ctrl+O` 单独查看。鼠标悬停在画面上点播放，视频循环。空格原位暂停或继续，点停止回到照片。报告保存在 `%LOCALAPPDATA%\LivePhotoArchive\Reports`。
+
+## 资源管理器集成
+
+安装器默认勾选注册，便携版从主窗口底部「资源管理器集成…」启用。仅为当前用户注册缩略图、预览窗格和打开方式，保留已有默认应用。重新打开资源管理器，在列表中看蓝圈，大图标中看带蓝圈的封面，按 `Alt+P` 查看静态预览。双击需要自行设置默认打开方式。若注册失败，从主窗口重试并查看提示。
+
+不要移动已注册的程序目录。更新时从新版启用集成即可切换路径。卸载时，在当前版本再次点击「资源管理器集成…」并确认移除，关闭相关窗口，再删除程序目录。此操作不会清空系统缩略图缓存。精简安装器不创建系统卸载项。
+
+## 限制与构建
+
+归档不重新编码。Windows 通过元数据检查实况配对，不能调用 PhotoKit。视频样本限制单边 8192 像素、总计 1700 万像素，支持常见直角旋转。预览时可能暂存 `%TEMP%\LivePA-<随机值>\motion.mov`，正常切图和退出会清理。意外终止时可能残留。资源管理器仅提取封面，桥接 DLL 将请求转给独立的 Shell 进程。
+
+在 `Windows` 目录使用 .NET 10 SDK 和 x64 MSVC 开发者 PowerShell。也可将 `-Msvc` 换为 `-Tcc <x64 tcc.exe 路径>`。
+
+```powershell
+./publish.ps1 -Msvc -Output ./artifacts/net10
+./publish.ps1 -Msvc -Framework48 -Output ./artifacts/net48
+./publish.ps1 -Msvc -Lite -Output ./artifacts/lite
+./Setup/run.ps1 -Output ./artifacts/lite
+```
+
+发行时仅分发 `lite` 中的 `LivePhotoArchive-0.5.0-Lite-Setup-x64.exe`，不要分发测试目录。另两个目录可分别完整压缩。应用测试需交互式 Windows 桌面和独立测试素材，扩展测试还需 FFmpeg。
+
+```powershell
+./Tests/run.ps1 -Fixtures <fixtures目录> -Extended
+dotnet build LivePhotoArchive.slnx -c Release -p:Framework48=true
+./Tests/bin/Release/net48/Tests.exe <fixtures目录> <扩展媒体目录>
+./ShellTests/bin/Release/net48/ShellTests.exe <fixtures目录>/synthetic.livepa
+```

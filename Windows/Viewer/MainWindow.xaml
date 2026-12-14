@@ -1,0 +1,6 @@
+<Window x:Class="LivePhotoArchive.Viewer.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:LivePhotoArchive.Viewer"
+ Width="720" Height="700" MinWidth="420" MinHeight="320" WindowStartupLocation="CenterScreen" Icon="/LivePhotoArchive;component/AppIcon.png"
+ FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" Title="实况照片预览" Background="#151618" Foreground="#20242A" AllowDrop="True" Drop="OnDrop" PreviewKeyDown="OnKey">
+ <Window.Resources><ResourceDictionary Source="Theme.xaml"/></Window.Resources>
+ <local:MediaPane x:Name="Surface"/>
+</Window>

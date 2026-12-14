@@ -2,41 +2,14 @@ import AVKit
 import AppKit
 import Quartz
 
-@MainActor private final class QuickLookContent: NSView {
-  let canvas = PlaybackCanvas(frame: .zero)
-  let button = NSButton(title: "播放动态", target: nil, action: nil)
-
-  override init(frame: NSRect) {
-    super.init(frame: frame)
-    appearance = NSAppearance(named: .darkAqua)
-    wantsLayer = true
-    layer?.backgroundColor = NSColor.black.cgColor
-    button.bezelStyle = .rounded
-    addSubview(canvas)
-    addSubview(button)
-  }
-  required init?(coder: NSCoder) { fatalError("Use init(frame:)") }
-  override func layout() {
-    super.layout()
-    let bar = min(bounds.height, 48)
-    let width = min(bounds.width, 156)
-    button.frame = NSRect(
-      x: (bounds.width - width) / 2, y: (bar - 32) / 2, width: width, height: 32)
-    canvas.frame = NSRect(x: 0, y: bar, width: bounds.width, height: bounds.height - bar)
-  }
-}
-
 final class PreviewViewController: NSViewController, QLPreviewingController {
-  private let content = QuickLookContent(frame: NSRect(x: 0, y: 0, width: 600, height: 720))
+  private let content = PlaybackCanvas(frame: NSRect(x: 0, y: 0, width: 600, height: 720))
   private var photo: NSImage?
   private var player: AVPlayer?
   private var temporary: URL?
-  private var playing = false
 
   override func loadView() {
     view = content
-    content.button.target = self
-    content.button.action = #selector(togglePlayback)
   }
   func preparePreviewOfFile(at url: URL) async throws {
     cleanup()
@@ -57,10 +30,9 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
       let ratio = min(960 / photo.size.width, 680 / photo.size.height)
       preferredContentSize = NSSize(
         width: max(280, round(photo.size.width * ratio)),
-        height: round(photo.size.height * ratio) + 48)
+        height: round(photo.size.height * ratio))
       player = AVPlayer(url: directory.appendingPathComponent(movie.entry))
-      playing = false
-      refresh()
+      content.configure(image: photo, player: player)
     } catch {
       if temporary == directory {
         cleanup()
@@ -70,20 +42,12 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
       throw error
     }
   }
-  @objc private func togglePlayback() {
-    playing.toggle()
-    refresh()
-  }
-  private func refresh() {
-    content.canvas.configure(image: photo, player: player, motion: playing)
-    content.button.title = playing ? "显示静态照片" : "播放动态"
-  }
   override func viewDidDisappear() {
     super.viewDidDisappear()
     cleanup()
   }
   private func cleanup() {
-    content.canvas.clear()
+    content.clear()
     player = nil
     photo = nil
     if let temporary { try? FileManager.default.removeItem(at: temporary) }

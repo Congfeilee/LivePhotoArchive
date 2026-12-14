@@ -33,7 +33,7 @@ struct ZipEntry {
 // Classic ZIP limits are checked explicitly. No system commands or external libraries.
 enum ArchiveIO {
   static let extensionName = "livepa"
-  static let readableExtensions: Set<String> = [extensionName, "livephotoarchive", "lpa"]
+  static let readableExtensions: Set<String> = [extensionName]
   static let typeIdentifier = "cn.local.livephotoarchive.document"
   static let fm = FileManager.default
   static let crcTable: [UInt32] = (0..<256).map { index in
@@ -153,6 +153,9 @@ enum ArchiveIO {
     try fm.moveItem(at: temporary, to: destination)
   }
   static func entries(_ url: URL) throws -> [ZipEntry] {
+    guard readableExtensions.contains(url.pathExtension.lowercased()) else {
+      throw ArchiveFailure("请选择 .livepa 归档")
+    }
     let input = try FileHandle(forReadingFrom: url)
     defer { try? input.close() }
     let size = try input.seekToEnd()
