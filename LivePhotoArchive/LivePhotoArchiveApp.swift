@@ -27,6 +27,8 @@ import UniformTypeIdentifiers
     main.addItem(
       withTitle: "关于实况照片归档", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
       keyEquivalent: "")
+    main.addItem(withTitle: "检查更新…", action: #selector(checkForUpdates), keyEquivalent: "").target =
+      self
     main.addItem(.separator())
     main.addItem(
       withTitle: "隐藏实况照片归档", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
@@ -71,6 +73,7 @@ import UniformTypeIdentifiers
   func application(_ application: NSApplication, open urls: [URL]) {
     for url in urls where url.isFileURL { PreviewWindow.open(url) }
   }
+  @objc private func checkForUpdates() { UpdateChecker.shared.check(manual: true) }
   @objc private func openDocumentPanel() { model.openFile() }
   @objc private func showWorkspace() {
     if workspace == nil {
@@ -86,5 +89,6 @@ import UniformTypeIdentifiers
       workspace = window
     }
     workspace?.makeKeyAndOrderFront(nil)
+    UpdateChecker.shared.check(manual: false)
   }
 }

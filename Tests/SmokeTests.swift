@@ -5,6 +5,7 @@ import Foundation
     if !condition { throw ArchiveFailure("TEST FAILED — " + message) }
   }
   static func main() async throws {
+    try testUpdates()
     let base = URL(fileURLWithPath: CommandLine.arguments[1]).standardizedFileURL
       .resolvingSymlinksInPath()
     let input = base.appendingPathComponent("Input")

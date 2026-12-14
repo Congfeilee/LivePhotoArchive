@@ -2,7 +2,7 @@
 
 把 iPhone 导出的照片与视频无损合成一个 `.livepa` 文件。在 Mac 的访达中直接看封面、按空格播放动态，需要导回 iPhone 时再拆回两份原片。
 
-**macOS v0.4.0** · Apple Silicon · 目标系统 macOS 14+ · [格式规范 v1](FORMAT.md) · [GPL-3.0-only](LICENSE)
+**macOS v0.4.1** · Apple Silicon · 目标系统 macOS 14+ · [格式规范 v1](FORMAT.md) · [GPL-3.0-only](LICENSE)
 
 ## 为什么要做这个工具
 
@@ -16,7 +16,11 @@
 
 ## 在 Mac 上安装
 
-目前提供源码构建。工程在 Apple Silicon、Xcode 27.2、macOS 27.2.1 上测试，其他 Xcode 版本和较早系统尚未完整验证。请安装完整 Xcode，并将其选作命令行开发工具。
+在 [GitHub Releases](https://github.com/Congfeilee/LivePhotoArchive/releases) 下载适用于 Apple Silicon 的 `.dmg`，打开镜像，将应用拖入「应用程序」，推出镜像后打开一次应用。预编译版无需 Xcode。测试版尚未经过 Apple 公证，首次启动或扩展加载可能被系统拦截。
+
+### 从源码构建
+
+工程在 Apple Silicon、Xcode 27.2、macOS 27.2.1 上测试，其他 Xcode 版本和较早系统尚未完整验证。请安装完整 Xcode，并将其选作命令行开发工具。
 
 ```sh
 git clone https://github.com/Congfeilee/LivePhotoArchive.git
@@ -29,6 +33,12 @@ cd LivePhotoArchive
 3. 选中一个 `.livepa` 文件，访达应显示静态缩略图。按空格打开等比预览，点「播放动态」。若没有缩略图，检查访达显示选项中的「显示图标预览」。
 
 也可以在 Xcode 中打开 `LivePhotoArchive.xcodeproj`，选择 `LivePhotoArchive` 和 `My Mac` 运行。当前脚本使用本地临时签名。**尚未提供经过 Developer ID 签名和 Apple 公证的发行包**，从网络下载的预编译副本可能被 Gatekeeper 拦截。建议从可信源码构建，无需关闭系统安全功能。
+
+## 检查更新
+
+从 v0.4.1 开始，打开归档工具窗口时默认每 24 小时最多检查一次 GitHub Releases（含预发布版）。发现对应架构的新版 DMG 时，窗口右下角会出现更新按钮。点击版本菜单可以关闭自动检查，或手动点「检查更新…」。也可以在应用菜单中手动检查。仅双击看图或在访达中快速查看不会自动检查更新。
+
+选择「下载 DMG」后由浏览器下载。等处理任务完成，退出旧版，打开镜像，将应用拖入「应用程序」并确认替换，再打开一次新版。程序不会静默下载、安装或覆盖正在使用的版本。检查更新仅访问公开发布列表，不发送照片、文件路径、相册内容或操作报告。断网不影响归档和查看。
 
 ## 归档与还原
 
