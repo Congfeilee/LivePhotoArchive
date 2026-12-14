@@ -1,0 +1,37 @@
+# macOS, Windows and per-user IDE state
+.DS_Store
+._*
+Thumbs.db
+[Dd]esktop.ini
+xcuserdata/
+*.xcuserstate
+
+# Local builds and signing assets
+DerivedData/
+.build/
+build/
+*.app/
+*.xcarchive/
+*.dSYM/
+*.p12
+*.mobileprovision
+*.provisionprofile
+.env
+.env.*
+
+# Private test data and local conversion output
+TEST-REPORT.md
+LivePhoto-[Rr]eport.json
+*.[Hh][Ee][Ii][Cc]
+*.[Hh][Ee][Ii][Ff]
+*.[Mm][Oo][Vv]
+*.[Jj][Pp][Gg]
+*.[Jj][Pp][Ee][Gg]
+*.[Mm][Pp]4
+*.lpa
+*.livephotoarchive
+*.livp
+
+*.livepa
+*.zip
+*.dmg
