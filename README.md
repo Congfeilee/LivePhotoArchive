@@ -1,3 +1,5 @@
+中文 | [English](README.en.md)
+
 # LivePhotoArchive · 实况照片归档
 
 把 iPhone 导出的照片和 MOV 无损打包成一个 `.livepa`，双击就能看照片、播放动态。需要导回 iPhone 时，可以取回原来的两份文件。归档、还原和预览都在本机完成。
