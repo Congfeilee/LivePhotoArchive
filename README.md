@@ -2,20 +2,20 @@
 
 把 iPhone 导出的照片和 MOV 无损打包成一个 `.livepa`，双击就能看照片、播放动态。需要导回 iPhone 时，可以取回原来的两份文件。归档、还原和预览都在本机完成。
 
-**0.5.0** · [下载发行版](https://github.com/Congfeilee/LivePhotoArchive/releases) · [格式规范 v1](FORMAT.md) · [GPL-3.0-only](LICENSE)
+[**macOS 0.5.1**](https://github.com/Congfeilee/LivePhotoArchive/releases/tag/v0.5.1) · [**Windows 0.5.0**](https://github.com/Congfeilee/LivePhotoArchive/releases/tag/v0.5.0) · [格式规范 v1](FORMAT.md) · [GPL-3.0-only](LICENSE)
 
 ## 选哪个安装包
 
-在发行页展开 **Assets**，按系统选择一个文件。`Source code` 是源码，不能直接运行。
+点击下表中的文件名直接下载，或在对应系统的发行页展开 **Assets**。`Source code` 是源码，不能直接运行。
 
 | 系统与需求 | 下载文件 | 运行环境 |
 | --- | --- | --- |
-| Windows 11 x64，想安装并自动启用预览 | `LivePhotoArchive-0.5.0-Lite-Setup-x64.exe` | 安装器会检测 .NET 10 桌面运行时 |
-| Windows 11 x64，不想单独安装运行时 | `LivePhotoArchive-0.5.0-Windows-x64.zip` | 自带 .NET 10，体积较大 |
-| Windows 11 x64，想用系统已有的 .NET Framework | `LivePhotoArchive-0.5.0-Windows-net48-x64.zip` | .NET Framework 4.8 或 4.8.1，无需 .NET 10 |
-| Mac，Apple 芯片，macOS 14 或更新版本 | `LivePhotoArchive-0.5.0-macOS-arm64.dmg` | 无需安装 Xcode，不提供 Intel 版 |
+| Windows 11 x64，想安装并自动启用预览 | [`LivePhotoArchive-0.5.0-Lite-Setup-x64.exe`](https://github.com/Congfeilee/LivePhotoArchive/releases/download/v0.5.0/LivePhotoArchive-0.5.0-Lite-Setup-x64.exe) | 安装器会检测 .NET 10 桌面运行时 |
+| Windows 11 x64，不想单独安装运行时 | [`LivePhotoArchive-0.5.0-Windows-x64.zip`](https://github.com/Congfeilee/LivePhotoArchive/releases/download/v0.5.0/LivePhotoArchive-0.5.0-Windows-x64.zip) | 自带 .NET 10，体积较大 |
+| Windows 11 x64，想用系统已有的 .NET Framework | [`LivePhotoArchive-0.5.0-Windows-net48-x64.zip`](https://github.com/Congfeilee/LivePhotoArchive/releases/download/v0.5.0/LivePhotoArchive-0.5.0-Windows-net48-x64.zip) | .NET Framework 4.8 或 4.8.1，无需 .NET 10 |
+| Mac，Apple 芯片，macOS 14 或更新版本 | [`LivePhotoArchive-0.5.1-macOS-arm64.dmg`](https://github.com/Congfeilee/LivePhotoArchive/releases/download/v0.5.1/LivePhotoArchive-0.5.1-macOS-arm64.dmg) | 无需安装 Xcode，不提供 Intel 版 |
 
-**升级前请注意**　0.5.0 只读写 `.livepa` 归档。旧后缀 `.lpa`、`.livephotoarchive` 和其他工具的 `.livp` 不再作为归档打开或还原，扫描时按普通文件保留。建议先用旧版取回旧存档里的原片，再用新版归档。请保留原始备份。
+**升级前请注意**　从 0.5.0 起只读写 `.livepa` 归档。旧后缀 `.lpa`、`.livephotoarchive` 和其他工具的 `.livp` 不再作为归档打开或还原，扫描时按普通文件保留。建议先用旧版取回旧存档里的原片，再用新版归档。请保留原始备份。
 
 ## Windows 安装与资源管理器预览
 
