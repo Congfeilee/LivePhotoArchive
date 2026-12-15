@@ -1,0 +1,42 @@
+name: Publish signed macOS 0.6.0
+on:
+  push:
+    branches: [release-macos-0.6.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: release-assets
+      - name: Check tagged commit and upload signed Mac release
+        working-directory: release-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/tags/v0.6.0 --jq .object.sha)" = '34a8df603ad9126ae781f15f7eb7568594180a97'
+          echo '0f35f3eec5c2406e6a5256c1aaad66c1be4e820490ac90c8159b879109a63de8  LivePhotoArchive-0.6.0-macOS-arm64.dmg' | sha256sum -c -
+          echo '348c363b10f667604a412b74ff43e51470945f1fe52903b3acad64a2ced0088f  macOS-arm64.xml' | sha256sum -c -
+          sha256sum -c SHA256SUMS.txt
+          cat > notes.md <<'NOTES'
+          **Mac 用户只需下载 `LivePhotoArchive-0.6.0-macOS-arm64.dmg`**（Apple 芯片，macOS 14 或更高版本）。Windows 版没有变化，请继续使用 [Windows 0.5.0](https://github.com/Congfeilee/LivePhotoArchive/releases/tag/v0.5.0)。
+
+          ### 本次更新
+          - 安装窗口加入首次启动、启用访达预览和处理开发者验证提示的说明。
+          - 新增 Sparkle 应用内更新。默认每天检查正式版，可从右下角版本菜单开启「自动下载正式版并在退出时安装」。预发布版需另行选择，手动安装。
+          - 更新会等待扫描、归档或还原任务完成后再重启。独立看图和访达快速查看不会触发自动检查。
+          - 使用 Ed25519 签名验证更新清单与安装包。仍仅支持 `.livepa`，不改变归档格式和目录限制。
+
+          ### 如何升级
+          **从 0.5.1 或更早版本升级，需要最后手动安装一次。** 退出旧版，打开 DMG，将 App 拖入「应用程序」并确认替换，推出镜像后从「应用程序」启动。后续带签名清单的新版可直接在应用内安装。
+
+          `macOS-arm64.xml` 供更新器使用，无需手动下载。`SHA256SUMS.txt` 可用于核对文件。更新签名不等于 Apple 公证，本版仍采用本地临时签名。请阅读[安装说明](https://github.com/Congfeilee/LivePhotoArchive/blob/v0.6.0/README.md#macos-安装与访达预览)，若系统明确提示文件损坏或含有恶意软件，请停止安装并核实来源。
+          NOTES
+          gh release create v0.6.0 --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title 'LivePhotoArchive 0.6.0 · macOS 应用内更新与安装引导' --notes-file notes.md \
+            LivePhotoArchive-0.6.0-macOS-arm64.dmg macOS-arm64.xml SHA256SUMS.txt
