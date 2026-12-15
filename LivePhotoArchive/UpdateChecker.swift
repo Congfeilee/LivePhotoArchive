@@ -57,7 +57,7 @@ import SwiftUI
     if let update {
       alert.messageText = "发现新版本 v\(update.version)" + (update.preview ? "（预发布版）" : "")
       alert.informativeText =
-        "当前为 v\(version)。下载后请等待归档任务完成，退出旧版，打开 DMG 并将应用拖至「应用程序」替换旧版。若版本未经公证，macOS 可能阻止启动。"
+        "当前为 v\(version)。下载后请等待归档任务完成，退出旧版，打开 DMG 并将应用拖至「应用程序」替换旧版。推出镜像，从「应用程序」启动新版。未经公证的版本可能需要在「隐私与安全性」中确认。"
       alert.addButton(withTitle: "下载 DMG")
       alert.addButton(withTitle: "查看发布说明")
       alert.addButton(withTitle: "稍后").keyEquivalent = "\u{1b}"
@@ -88,6 +88,7 @@ struct UpdateControl: View {
       Menu {
         Button("检查更新…") { checker.check(manual: true) }
         Toggle("自动检查更新（含预发布版）", isOn: $automatic)
+        Button("检查访达预览…") { FinderIntegration.showStatus() }
         Button("查看 GitHub 发布页") { NSWorkspace.shared.open(ReleaseFeed.page) }
       } label: {
         Text(checker.checking ? "正在检查…" : "v\(checker.version) · 更新")

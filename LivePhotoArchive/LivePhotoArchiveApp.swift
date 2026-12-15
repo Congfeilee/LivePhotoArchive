@@ -29,6 +29,7 @@ import UniformTypeIdentifiers
       keyEquivalent: "")
     main.addItem(withTitle: "检查更新…", action: #selector(checkForUpdates), keyEquivalent: "").target =
       self
+    main.addItem(withTitle: "检查访达预览…", action: #selector(checkFinder), keyEquivalent: "").target = self
     main.addItem(.separator())
     main.addItem(
       withTitle: "隐藏实况照片归档", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
@@ -73,6 +74,10 @@ import UniformTypeIdentifiers
   func application(_ application: NSApplication, open urls: [URL]) {
     for url in urls where url.isFileURL { PreviewWindow.open(url) }
   }
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    FinderIntegration.refreshAfterInstall()
+  }
+  @objc private func checkFinder() { FinderIntegration.showStatus() }
   @objc private func checkForUpdates() { UpdateChecker.shared.check(manual: true) }
   @objc private func openDocumentPanel() { model.openFile() }
   @objc private func showWorkspace() {
