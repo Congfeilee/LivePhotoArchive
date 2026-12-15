@@ -1,7 +1,7 @@
 import AppKit
 
 let version = CommandLine.arguments[1]
-let canvas = NSSize(width: 700, height: 436)
+let canvas = NSSize(width: 700, height: 510)
 func rgb(_ hex: Int) -> NSColor {
   NSColor(srgbRed: CGFloat(hex >> 16) / 255, green: CGFloat((hex >> 8) & 255) / 255,
           blue: CGFloat(hex & 255) / 255, alpha: 1)
@@ -25,22 +25,39 @@ for scale in [1, 2] {
   NSGraphicsContext.saveGraphicsState()
   NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
   NSGradient(starting: rgb(0xF4FAFF), ending: rgb(0xDBEEFA))!.draw(in: NSRect(origin: .zero, size: canvas), angle: -80)
-  text("LivePhotoArchive", top: 28, size: 31, ink, .bold)
-  text("将左侧应用拖到右侧的「应用程序」文件夹", top: 78, size: 16, steel, .medium)
+  text("安装实况照片归档", top: 24, size: 29, ink, .bold)
+  text("将左侧图标拖到「应用程序」中", top: 72, size: 16, steel, .medium)
   let arrow = NSBezierPath()
   arrow.lineWidth = 5
   arrow.lineCapStyle = .round
   arrow.lineJoinStyle = .round
-  arrow.move(to: NSPoint(x: 306, y: 240))
-  arrow.line(to: NSPoint(x: 394, y: 240))
-  arrow.move(to: NSPoint(x: 378, y: 256))
-  arrow.line(to: NSPoint(x: 394, y: 240))
-  arrow.line(to: NSPoint(x: 378, y: 224))
+  arrow.move(to: NSPoint(x: 306, y: 314))
+  arrow.line(to: NSPoint(x: 394, y: 314))
+  arrow.move(to: NSPoint(x: 378, y: 330))
+  arrow.line(to: NSPoint(x: 394, y: 314))
+  arrow.line(to: NSPoint(x: 378, y: 298))
   blue.setStroke()
   arrow.stroke()
-  text("推出磁盘镜像，然后从「应用程序」打开一次，启用 .livepa 预览", top: 307, size: 15, ink, .medium)
-  text("若仅提示无法验证开发者，请先核对来源，再到「隐私与安全性」选择「仍要打开」", top: 338, size: 13, steel, .regular)
-  text("v\(version)    ·    Apple Silicon    ·    macOS 14+    ·    未经 Apple 公证", top: 374, size: 12, steel, .regular)
+  let card = NSBezierPath(roundedRect: NSRect(x: 30, y: 55, width: 640, height: 155),
+                          xRadius: 17, yRadius: 17)
+  NSColor.white.withAlphaComponent(0.74).setFill()
+  card.fill()
+  func line(_ value: String, x: CGFloat, top: CGFloat, size: CGFloat, color: NSColor,
+            weight: NSFont.Weight = .regular) {
+    (value as NSString).draw(at: NSPoint(x: x, y: canvas.height - top - size * 1.35),
+      withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: weight), .foregroundColor: color])
+  }
+  for (index, row) in [
+    ("安装完成后", "推出磁盘镜像，从「应用程序」打开一次，启用访达预览。"),
+    ("无法验证开发者？", "先点「取消」并核实来源。确认可信后，打开「系统设置」"),
+    ("", "→「隐私与安全性」→「仍要打开」，按提示确认。")
+  ].enumerated() {
+    let top: CGFloat = [318, 354, 377][index]
+    line(row.0, x: 53, top: top, size: 15, color: blue, weight: .semibold)
+    line(row.1, x: 202, top: top, size: 15, color: ink)
+  }
+  text("如果系统明确提示文件已损坏或含有恶意软件，请停止安装。", top: 418, size: 13, steel, .medium)
+  text("LivePhotoArchive  v\(version)    ·    Apple Silicon    ·    macOS 14+    ·    未经 Apple 公证", top: 470, size: 12, steel, .regular)
   NSGraphicsContext.restoreGraphicsState()
   let filename = scale == 1 ? "background.png" : "background@2x.png"
   try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: filename))

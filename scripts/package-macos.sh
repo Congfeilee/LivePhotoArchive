@@ -6,7 +6,7 @@ root="$PWD"
 version=$(awk -F"'" '/MARKETING_VERSION:/ {print $2}' scripts/macos.yml)
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 python3 -c 'import dmgbuild, ds_store'
-mkdir -p build
+./scripts/sparkle.sh
 stage=$(mktemp -d "$root/build/mac.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 for target in LivePhotoPreview LivePhotoThumbnail; do
@@ -14,6 +14,7 @@ for target in LivePhotoPreview LivePhotoThumbnail; do
 done
 cmp LivePhotoArchive/PlaybackCanvas.swift LivePhotoPreview/PlaybackCanvas.swift
 cp -R LivePhotoArchive LivePhotoPreview LivePhotoThumbnail "$stage/"
+ditto build/Sparkle/Sparkle.framework "$stage/Sparkle.framework"
 cp scripts/macos.yml "$stage/project.yml"
 cd "$stage"
 xcodegen generate
@@ -23,6 +24,7 @@ xcodebuild -quiet -project LivePhotoArchive.xcodeproj -scheme LivePhotoArchive \
 mkdir image
 app=image/LivePhotoArchive.app
 ditto DerivedData/Build/Products/Release/LivePhotoArchive.app "$app"
+cp "$root/build/Sparkle/LICENSE" "$app/Contents/Resources/Sparkle-LICENSE.txt"
 cp "$root/LICENSE" "$app/Contents/Resources/LICENSE.txt"
 # Finish changes before signing. Preserve the sandbox entitlements on the extensions.
 for bundle in "$app"/Contents/PlugIns/*.appex "$app"; do

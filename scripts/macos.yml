@@ -5,8 +5,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    MARKETING_VERSION: '0.5.1'
-    CURRENT_PROJECT_VERSION: 3
+    MARKETING_VERSION: '0.6.0'
+    CURRENT_PROJECT_VERSION: 4
     GENERATE_INFOPLIST_FILE: YES
     INFOPLIST_FILE: $(TARGET_NAME)/Info.plist
     INFOPLIST_KEY_CFBundleDisplayName: $(TARGET_NAME)
@@ -26,6 +26,9 @@ targets:
         ENABLE_APP_SANDBOX: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
+      - framework: Sparkle.framework
+        embed: true
+        codeSign: true
       - target: LivePhotoPreview
         embed: true
       - target: LivePhotoThumbnail

@@ -9,7 +9,7 @@ enum FinderIntegration {
   private static let extensions = ["LivePhotoPreview", "LivePhotoThumbnail"]
   private static let uti = "cn.local.livephotoarchive.document"
 
-  private static var installed: Bool {
+  static var installed: Bool {
     FileManager.default.urls(for: .applicationDirectory, in: [.localDomainMask, .userDomainMask])
       .contains { app.deletingLastPathComponent().path == $0.resolvingSymlinksInPath().path }
   }

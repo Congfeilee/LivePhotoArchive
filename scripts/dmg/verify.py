@@ -1,4 +1,5 @@
 """Validate the mounted image actually shipped, including the Finder icon layout."""
+import base64
 import os
 from pathlib import Path
 import plistlib
@@ -15,6 +16,14 @@ with DSStore.open(str(root / '.DS_Store'), 'r') as store:
     positions = {e.filename: e.value for e in store if e.code == b'Iloc'}
 assert positions == {'LivePhotoArchive.app': (175, 196), 'Applications': (525, 196)}, positions
 info = plistlib.loads((contents / 'Info.plist').read_bytes())
+assert (contents / 'Resources/Sparkle-LICENSE.txt').is_file()
+framework = contents / 'Frameworks/Sparkle.framework'
+for tool in ['Sparkle', 'Autoupdate', 'Updater.app/Contents/MacOS/Updater']:
+    assert os.access(framework / tool, os.X_OK), tool
+assert len(base64.b64decode(info['SUPublicEDKey'], validate=True)) == 32
+assert info['SUVerifyUpdateBeforeExtraction'] and info['SURequireSignedFeed']
+assert info['SURequireFeedBundleIdentifier'] and info['SUSignedFeedFailureExpirationInterval'] == 0
+assert not info['SUAllowsPackageUpdates'] and not info['SUEnableAutomaticChecks']
 [exported] = info['UTExportedTypeDeclarations']
 assert exported['UTTypeTagSpecification']['public.filename-extension'] == ['livepa']
 [document] = info['CFBundleDocumentTypes']
@@ -27,4 +36,4 @@ for name, point in [('LivePhotoPreview', 'preview'), ('LivePhotoThumbnail', 'thu
     ext = plugin['NSExtension']
     assert ext['NSExtensionPointIdentifier'] == 'com.apple.quicklook.' + point
     assert ext['NSExtensionAttributes']['QLSupportedContentTypes'] == uti
-print('PASS — Finder layout, Applications link, license, .livepa and both Quick Look extensions')
+print('PASS — Finder layout, Applications link, license, signed Sparkle updates, .livepa and both Quick Look extensions')

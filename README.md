@@ -2,7 +2,7 @@
 
 把 iPhone 导出的照片和 MOV 无损打包成一个 `.livepa`，双击就能看照片、播放动态。需要导回 iPhone 时，可以取回原来的两份文件。归档、还原和预览都在本机完成。
 
-[**macOS 0.5.1**](https://github.com/Congfeilee/LivePhotoArchive/releases/tag/v0.5.1) · [**Windows 0.5.0**](https://github.com/Congfeilee/LivePhotoArchive/releases/tag/v0.5.0) · [格式规范 v1](FORMAT.md) · [GPL-3.0-only](LICENSE)
+[**macOS 0.6.0**](https://github.com/Congfeilee/LivePhotoArchive/releases/tag/v0.6.0) · [**Windows 0.5.0**](https://github.com/Congfeilee/LivePhotoArchive/releases/tag/v0.5.0) · [格式规范 v1](FORMAT.md) · [GPL-3.0-only](LICENSE)
 
 ## 选哪个安装包
 
@@ -13,7 +13,7 @@
 | Windows 11 x64，想安装并自动启用预览 | [`LivePhotoArchive-0.5.0-Lite-Setup-x64.exe`](https://github.com/Congfeilee/LivePhotoArchive/releases/download/v0.5.0/LivePhotoArchive-0.5.0-Lite-Setup-x64.exe) | 安装器会检测 .NET 10 桌面运行时 |
 | Windows 11 x64，不想单独安装运行时 | [`LivePhotoArchive-0.5.0-Windows-x64.zip`](https://github.com/Congfeilee/LivePhotoArchive/releases/download/v0.5.0/LivePhotoArchive-0.5.0-Windows-x64.zip) | 自带 .NET 10，体积较大 |
 | Windows 11 x64，想用系统已有的 .NET Framework | [`LivePhotoArchive-0.5.0-Windows-net48-x64.zip`](https://github.com/Congfeilee/LivePhotoArchive/releases/download/v0.5.0/LivePhotoArchive-0.5.0-Windows-net48-x64.zip) | .NET Framework 4.8 或 4.8.1，无需 .NET 10 |
-| Mac，Apple 芯片，macOS 14 或更新版本 | [`LivePhotoArchive-0.5.1-macOS-arm64.dmg`](https://github.com/Congfeilee/LivePhotoArchive/releases/download/v0.5.1/LivePhotoArchive-0.5.1-macOS-arm64.dmg) | 无需安装 Xcode，不提供 Intel 版 |
+| Mac，Apple 芯片，macOS 14 或更新版本 | [`LivePhotoArchive-0.6.0-macOS-arm64.dmg`](https://github.com/Congfeilee/LivePhotoArchive/releases/download/v0.6.0/LivePhotoArchive-0.6.0-macOS-arm64.dmg) | 无需安装 Xcode，不提供 Intel 版 |
 
 **升级前请注意**　从 0.5.0 起只读写 `.livepa` 归档。旧后缀 `.lpa`、`.livephotoarchive` 和其他工具的 `.livp` 不再作为归档打开或还原，扫描时按普通文件保留。建议先用旧版取回旧存档里的原片，再用新版归档。请保留原始备份。
 
@@ -81,11 +81,20 @@
 
 - `.livepa` 使用本项目的[开放容器格式](FORMAT.md)，采用 ZIP STORE，不重新编码原片。v1 单包小于 4 GiB，不支持 ZIP64、加密或分卷。应急时可用 ZIP 工具从**副本**的 `originals/` 取出文件。CRC32 和 SHA-256 用于检查内容完整性，不能证明来源可信。
 - 无需账户或上传照片。存档保留原有 EXIF 和可能存在的地点信息。操作记录含文件名、路径和处理结果，反馈前请脱敏。Windows 保存在 `%LOCALAPPDATA%\LivePhotoArchive\Reports`，Mac 保存在 `~/Library/Application Support/LivePhotoArchive/Reports/`。
-- Mac 打开归档工具时默认每 24 小时最多查询一次公开的 GitHub Releases，含预发布版。可从版本菜单关闭，或点「检查更新…」。独立看图和快速查看不会自动检查。更新由浏览器下载 DMG，需自行替换。Windows 请从发行页下载新版。
+- Mac 打开归档工具时默认每天检查 GitHub Releases，独立看图和快速查看不会触发自动检查。可在右下角版本菜单关闭或手动检查。Windows 请从发行页下载新版。
+- 自 Mac 0.6.0 起，从「应用程序」启动后可在应用内安装有签名更新清单的新版本。默认仅自动检查正式版；可另行开启「自动下载正式版并在退出时安装」，或选择手动检查预发布版。扫描、归档和还原期间不会因更新提前重启。旧版升级到 0.6.0 仍需手动拖入一次。
+- 更新清单和 DMG 由 Sparkle 校验 Ed25519 签名，不能替代 Apple 的 Developer ID 签名或公证。没有更新清单的版本只能去发布页手动安装。
 
 ## 源码和测试
 
-- macOS 在 Apple 芯片 Mac 上安装完整 Xcode。运行 `./scripts/test.sh` 生成合成素材并验证往返、损坏包、扫描和更新检查。`./scripts/build.sh` 使用支持仓库工程格式的 Xcode 构建。发行工作流使用 `scripts/package-macos.sh` 和 XcodeGen，兼容较早的 Xcode。打包时需在 Python 虚拟环境安装 `dmgbuild==1.6.5`。脚本会校验 DMG 的访达布局、扩展声明和签名，自动清理临时构建。GPL 许可随应用保存在 `Contents/Resources/LICENSE.txt`。
+- macOS 在 Apple 芯片 Mac 上安装完整 Xcode。直接打开 Xcode 工程前先运行 `./scripts/sparkle.sh`，下载并校验固定版本的 Sparkle；命令行构建脚本会自动完成这一步。运行 `./scripts/test.sh` 生成合成素材并验证往返、损坏包、扫描和更新检查。`./scripts/build.sh` 使用支持仓库工程格式的 Xcode 构建。发行工作流使用 `scripts/package-macos.sh` 和 XcodeGen，兼容较早的 Xcode。打包时需在 Python 虚拟环境安装 `dmgbuild==1.6.5`。脚本会校验 DMG 的访达布局、扩展声明和签名，自动清理临时构建。GPL 许可随应用保存在 `Contents/Resources/LICENSE.txt`。
 - Windows 见[构建说明](Windows/README.md)和[测试记录](Windows/VALIDATION.md)。自动测试不涵盖所有系统、设备或 iPhone 导入。
 
 源码采用 [GNU GPL v3.0 only](LICENSE)。欢迎根据格式规范独立实现兼容的读写工具。复用本仓库代码时请遵守许可证。
+
+
+### 发布 macOS 应用内更新（维护者）
+
+1. 主应用和两个扩展同步递增版本号与构建号（原生工程及 `scripts/macos.yml`）。Sparkle 按构建号判断新旧。
+2. 在本机或 CI 生成最终 DMG，在持有项目签名密钥的 Mac 上执行 `./scripts/sign-macos-update.sh 路径/LivePhotoArchive-X.Y.Z-macOS-arm64.dmg`。脚本从本机钥匙串读取该 App 专用签名身份，校验应用公钥、镜像及版本，为 DMG 和清单签名；不要将私钥提交到仓库。
+3. 将同一目录的原始 DMG、`macOS-arm64.xml` 和 `SHA256SUMS.txt` 一起上传至 `vX.Y.Z` 的 GitHub Release。先检查草稿再发布。不要在签名后重打包或改写 XML。单独上传 DMG 不会启用应用内安装。

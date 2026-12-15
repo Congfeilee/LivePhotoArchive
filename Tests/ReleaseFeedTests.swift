@@ -36,6 +36,20 @@ extension SmokeTests {
     let stable = try ReleaseFeed.latest(
       JSONSerialization.data(withJSONObject: [release("1.0.0")]), current: "0.4.1")
     try require(stable == .init(version: "1.0.0", preview: false), "stable release")
+    let nonPreview = try ReleaseFeed.latest(data, current: "0.5.1", includePreviews: false)
+    try require(nonPreview?.version == "0.9.9", "preview is opt-in")
+    var withFeed = release("0.6.1")
+    var assets = withFeed["assets"] as! [[String: Any]]
+    assets.append(["name": "macOS-arm64.xml", "state": "uploaded", "size": 1500])
+    withFeed["assets"] = assets
+    let candidate = try ReleaseFeed.latest(JSONSerialization.data(withJSONObject: [withFeed]), current: "0.6.0")
+    try require(candidate?.hasAppcast == true && candidate?.appcast.absoluteString ==
+      "https://github.com/Congfeilee/LivePhotoArchive/releases/download/v0.6.1/macOS-arm64.xml",
+      "signed feed candidate must be in the same release")
+    assets[1]["size"] = 0
+    withFeed["assets"] = assets
+    let incomplete = try ReleaseFeed.latest(JSONSerialization.data(withJSONObject: [withFeed]), current: "0.6.0")
+    try require(incomplete?.hasAppcast == false, "empty feed only permits manual installation")
     print(
       "PASS — update feed, version ordering, prerelease, draft and platform filtering, release URLs"
     )

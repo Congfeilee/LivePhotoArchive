@@ -21,6 +21,10 @@ struct ReleaseFeed {
   struct Update: Codable, Equatable {
     let version: String
     let preview: Bool
+    var hasAppcast = false
+    var appcast: URL {
+      page.appendingPathComponent("download/v\(version)/macOS-arm64.xml")
+    }
     var notes: URL { page.appendingPathComponent("tag/v\(version)") }
     var download: URL {
       page.appendingPathComponent("download/v\(version)/\(ReleaseFeed.filename(version))")
@@ -40,25 +44,29 @@ struct ReleaseFeed {
     return numbers
   }
 
-  static func latest(_ data: Data, current: String) throws -> Update? {
+  static func latest(_ data: Data, current: String, includePreviews: Bool = true) throws -> Update? {
     guard let local = parts(current) else { throw URLError(.cannotParseResponse) }
     let releases = try JSONDecoder().decode([Release].self, from: data)
     var highest = local
     var update: Update?
     for release in releases where !release.draft && release.tag_name.hasPrefix("v") {
       let version = String(release.tag_name.dropFirst())
-      guard let remote = parts(version), highest.lexicographicallyPrecedes(remote),
+      guard includePreviews || !release.prerelease,
+        let remote = parts(version), highest.lexicographicallyPrecedes(remote),
         release.assets.contains(where: {
           $0.name == filename(version) && $0.state == "uploaded" && $0.size > 0
         })
       else { continue }
       highest = remote
-      update = Update(version: version, preview: release.prerelease)
+      let hasAppcast = release.assets.contains {
+        $0.name == "macOS-arm64.xml" && $0.state == "uploaded" && $0.size > 0
+      }
+      update = Update(version: version, preview: release.prerelease, hasAppcast: hasAppcast)
     }
     return update
   }
 
-  static func fetch(current: String) async throws -> Update? {
+  static func fetch(current: String, includePreviews: Bool = true) async throws -> Update? {
     var request = URLRequest(
       url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
     request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
@@ -69,6 +77,6 @@ struct ReleaseFeed {
     guard let http = response as? HTTPURLResponse, http.statusCode == 200,
       http.url?.host == endpoint.host
     else { throw URLError(.badServerResponse) }
-    return try latest(data, current: current)
+    return try latest(data, current: current, includePreviews: includePreviews)
   }
 }

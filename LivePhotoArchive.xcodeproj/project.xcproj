@@ -58,6 +58,13 @@
       "name": "Frameworks",
       "children": [
         {
+          "path": "build/Sparkle/Sparkle.framework",
+          "type": "wrapper.framework",
+          "target-membership": [
+            "LivePhotoArchive/frameworks",
+            "LivePhotoArchive/copy/Embed Frameworks",
+          ],
+        }, {
           "path": "<SDK>/System/Library/Frameworks/Quartz.framework",
           "target-membership": [
             "LivePhotoPreview/frameworks",
@@ -92,6 +99,10 @@
         "resources",
         {
           "kind": "copy",
+          "name": "Embed Frameworks",
+          "bundle-base-path": "frameworks-directory",
+        }, {
+          "kind": "copy",
           "name": "Embed Foundation Extensions",
           "bundle-base-path": "plugins-directory",
         },
@@ -100,10 +111,14 @@
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
         "CODE_SIGN_STYLE": "Automatic",
-        "CURRENT_PROJECT_VERSION": "3",
+        "CURRENT_PROJECT_VERSION": "4",
         "ENABLE_APP_SANDBOX": "NO",
         "ENABLE_PREVIEWS": "YES",
         "ENABLE_USER_SELECTED_FILES": "readonly",
+        "FRAMEWORK_SEARCH_PATHS": [
+          "$(inherited)",
+          "$(SRCROOT)/build/Sparkle",
+        ],
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "LivePhotoArchive/Info.plist",
         "INFOPLIST_KEY_CFBundleDisplayName": "实况照片归档",
@@ -121,7 +136,7 @@
         "LD_RUNPATH_SEARCH_PATHS": "@executable_path/Frameworks",
         "LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]": "@executable_path/../Frameworks",
         "MACOSX_DEPLOYMENT_TARGET": "14.0",
-        "MARKETING_VERSION": "0.5.1",
+        "MARKETING_VERSION": "0.6.0",
         "PRODUCT_BUNDLE_IDENTIFIER": "cn.local.livephotoarchive.LivePhotoArchive",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "REGISTER_APP_GROUPS": "YES",
@@ -148,7 +163,7 @@
       ],
       "build-settings": {
         "CODE_SIGN_STYLE": "Automatic",
-        "CURRENT_PROJECT_VERSION": "3",
+        "CURRENT_PROJECT_VERSION": "4",
         "ENABLE_APP_SANDBOX": "YES",
         "ENABLE_USER_SELECTED_FILES": "readonly",
         "GENERATE_INFOPLIST_FILE": "YES",
@@ -161,7 +176,7 @@
           "@executable_path/../../../../Frameworks",
         ],
         "MACOSX_DEPLOYMENT_TARGET": "14.0",
-        "MARKETING_VERSION": "0.5.1",
+        "MARKETING_VERSION": "0.6.0",
         "PRODUCT_BUNDLE_IDENTIFIER": "cn.local.livephotoarchive.LivePhotoArchive.LivePhotoPreview",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "SDKROOT": "macosx",
@@ -184,7 +199,7 @@
       ],
       "build-settings": {
         "CODE_SIGN_STYLE": "Automatic",
-        "CURRENT_PROJECT_VERSION": "3",
+        "CURRENT_PROJECT_VERSION": "4",
         "ENABLE_APP_SANDBOX": "YES",
         "ENABLE_USER_SELECTED_FILES": "readonly",
         "GENERATE_INFOPLIST_FILE": "YES",
@@ -197,7 +212,7 @@
           "@executable_path/../../../../Frameworks",
         ],
         "MACOSX_DEPLOYMENT_TARGET": "14.0",
-        "MARKETING_VERSION": "0.5.1",
+        "MARKETING_VERSION": "0.6.0",
         "PRODUCT_BUNDLE_IDENTIFIER": "cn.local.livephotoarchive.LivePhotoArchive.LivePhotoThumbnail",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "SDKROOT": "macosx",

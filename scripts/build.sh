@@ -8,6 +8,7 @@ for TARGET in LivePhotoPreview LivePhotoThumbnail; do
   cmp "$ROOT/LivePhotoArchive/Archive.swift" "$ROOT/$TARGET/Archive.swift"
 done
 cmp "$ROOT/LivePhotoArchive/PlaybackCanvas.swift" "$ROOT/LivePhotoPreview/PlaybackCanvas.swift"
+"$ROOT/scripts/sparkle.sh"
 xcrun xcodebuild -project "$ROOT/LivePhotoArchive.xcodeproj" \
   -scheme LivePhotoArchive -configuration Release \
   -destination 'platform=macOS,arch=arm64' \

@@ -15,6 +15,7 @@ import UniformTypeIdentifiers
     withExtendedLifetime(delegate) { app.run() }
   }
   func applicationWillFinishLaunching(_ notification: Notification) {
+    UpdateChecker.shared.workspace = model
     let menu = NSMenu()
     func submenu(_ title: String) -> NSMenu {
       let entry = NSMenuItem()
@@ -73,6 +74,17 @@ import UniformTypeIdentifiers
   }
   func application(_ application: NSApplication, open urls: [URL]) {
     for url in urls where url.isFileURL { PreviewWindow.open(url) }
+  }
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    guard model.busy else { return .terminateNow }
+    if let job = model.job {
+      Task {
+        await job.value
+        sender.reply(toApplicationShouldTerminate: !model.busy)
+      }
+      return .terminateLater
+    }
+    return .terminateCancel
   }
   func applicationDidFinishLaunching(_ notification: Notification) {
     FinderIntegration.refreshAfterInstall()
