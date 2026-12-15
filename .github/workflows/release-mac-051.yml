@@ -1,0 +1,67 @@
+name: Publish macOS 0.5.1
+on:
+  push:
+    branches: [release-macos-0.5.1]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/v0.5.1
+          persist-credentials: false
+      - name: Verify tagged source and run regression tests
+        run: |
+          test "$(git rev-parse HEAD)" = 'ea197e4df85fe7511d189cccb3ebd2a0fccf7b87'
+          ./scripts/test.sh
+      - name: Build and verify the app, extensions and installer
+        run: |
+          command -v xcodegen || brew install xcodegen
+          python3 -m venv "$RUNNER_TEMP/dmg-env"
+          source "$RUNNER_TEMP/dmg-env/bin/activate"
+          python3 -m pip install dmgbuild==1.6.5
+          ./scripts/package-macos.sh
+          cd build
+          shasum -a 256 LivePhotoArchive-0.5.1-macOS-arm64.dmg > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-release-051
+          path: |
+            build/LivePhotoArchive-0.5.1-macOS-arm64.dmg
+            build/SHA256SUMS.txt
+          if-no-files-found: error
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-release-051
+      - name: Publish only the verified macOS installer and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/tags/v0.5.1 --jq .object.sha)" = 'ea197e4df85fe7511d189cccb3ebd2a0fccf7b87'
+          cat > notes.md <<'NOTES'
+          适用于 Apple 芯片 Mac，需 macOS 14 或更高版本。Windows 用户请继续下载 [Windows 0.5.0 安装器或免安装版](https://github.com/Congfeilee/LivePhotoArchive/releases/tag/v0.5.0)。
+
+          ### macOS 更新内容
+          - 恢复拖拽安装界面，简化 DMG 窗口，增加安装和首次启动提示。
+          - 从「应用程序」首次启动新版时，刷新 `.livepa` 文件关联。新增「检查访达预览…」，可查看应用路径、缩略图与快速查看扩展的登记状态，并重新登记应用。
+          - 更新提示补充替换旧版、推出磁盘镜像和启动新版的步骤。归档格式与目录限制保持不变，仅支持 `.livepa`。
+
+          ### 安装与升级
+          退出旧版，打开 DMG，将应用拖至「应用程序」并确认替换。推出磁盘镜像，从「应用程序」打开一次新版。若访达没有预览，请点右下角版本菜单中的「检查访达预览…」。
+
+          本版使用本地临时签名，未经 Developer ID 签名和 Apple 公证。请核对 `SHA256SUMS.txt`，首次打开前请阅读 [安装说明](https://github.com/Congfeilee/LivePhotoArchive/blob/v0.5.1/README.md#macos-安装与访达预览)。若系统提示文件损坏或含有恶意软件，请停止安装并核实来源。
+          NOTES
+          gh release create v0.5.1 --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title 'LivePhotoArchive 0.5.1 · macOS 安装与访达预览' --notes-file notes.md \
+            LivePhotoArchive-0.5.1-macOS-arm64.dmg SHA256SUMS.txt
