@@ -1,0 +1,42 @@
+name: Publish signed macOS 0.6.1
+on:
+  push:
+    branches: [release-macos-0.6.1]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: release-assets
+      - name: Check tagged commit and upload signed Mac release
+        working-directory: release-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/tags/v0.6.1 --jq .object.sha)" = '1ae4fc58eb6aa32b6e809acc825dd6b064f4d8fc'
+          echo 'b8b8c3a94059e3db94a0ce56c0547c24ee80a3ec591c0b6a7efa1a02d0ce7f83  LivePhotoArchive-0.6.1-macOS-arm64.dmg' | sha256sum -c -
+          echo '3f716651149205b8603c4b9e27de13633b2d0f85eeba8617151577b259d35f38  macOS-arm64.xml' | sha256sum -c -
+          sha256sum -c SHA256SUMS.txt
+          cat > notes.md <<'NOTES'
+          **Mac 用户请下载 `LivePhotoArchive-0.6.1-macOS-arm64.dmg`**（Apple 芯片，macOS 14 或更高版本）。已安装 0.6.0 可在应用内选择「检查更新」。Windows 版本未变，仍使用 [Windows 0.5.0](https://github.com/Congfeilee/LivePhotoArchive/releases/tag/v0.5.0)。
+
+          ### 第三方 LIVP 读取支持
+          - 可在访达中查看缩略图、按空格快速查看，或用 LivePhotoArchive 打开并播放动态。
+          - 选择包含 `.livp` 的文件夹即可批量转换为 `.livepa`，原始图片和视频不转码。也可直接还原原片，选择平铺或相机目录 `DCIM/100CANON`。
+          - 支持部分 STORE、DEFLATE 容器。只有照片和视频的 Apple 关联标识一致、且通过 PhotoKit 验证时才转换或还原。无法验证的包原样复制，相机模式下放入 `Preserved`。请保留源文件。
+          - 仅写入 `.livepa`，不生成 `.livp`。LIVP 读取功能为独立实现，仅说明兼容性，不代表官方合作或认证。详见[支持范围](https://github.com/Congfeilee/LivePhotoArchive/blob/v0.6.1/FORMAT.md#livp-读取兼容)。
+
+          ### 安装与更新
+          从 0.5.1 或更早版本升级请手动安装。退出旧版，打开 DMG，将 App 拖入「应用程序」并确认替换。推出镜像，从「应用程序」启动一次。可从版本菜单选择「检查访达预览…」。
+
+          `macOS-arm64.xml` 供更新器使用，无需手动下载。SHA-256 见 `SHA256SUMS.txt`。Sparkle 签名不等于 Apple 公证，本版仍采用本地临时签名。请阅读[安装说明](https://github.com/Congfeilee/LivePhotoArchive/blob/v0.6.1/README.md#macos-安装与访达预览)。
+          NOTES
+          gh release create v0.6.1 --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title 'LivePhotoArchive 0.6.1 · macOS 支持 LIVP 预览、转换与还原' --notes-file notes.md \
+            LivePhotoArchive-0.6.1-macOS-arm64.dmg macOS-arm64.xml SHA256SUMS.txt

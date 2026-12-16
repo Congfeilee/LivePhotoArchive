@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+  <channel>
+    <title>LivePhotoArchive</title>
+    <sparkle:bundleIdentifier>cn.local.livephotoarchive.LivePhotoArchive</sparkle:bundleIdentifier>
+    <item>
+      <title>实况照片归档 0.6.1</title>
+      <sparkle:version>5</sparkle:version>
+      <sparkle:shortVersionString>0.6.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <link>https://github.com/Congfeilee/LivePhotoArchive/releases/tag/v0.6.1</link>
+      <enclosure url="https://github.com/Congfeilee/LivePhotoArchive/releases/download/v0.6.1/LivePhotoArchive-0.6.1-macOS-arm64.dmg" length="2768261" type="application/octet-stream" sparkle:edSignature="omuscEWzRV/C28L6PVHw1jDNhmr3Wh0rmE2QUgd6Ugr5pqvlBOnzNuf/Zcc7qWc7ScCUImXT1TvrmnhSyfmnAw=="></enclosure>
+    </item>
+  </channel>
+</rss><!-- sparkle-signatures:
+edSignature: slwsh0W3v2xB06xsEuxAyohOhUnaQatj69f92tfLdEjceobCnEsL023+XROthrfntqw2QDpO+QKGlbFsixGrDg==
+length: 1192
+-->
