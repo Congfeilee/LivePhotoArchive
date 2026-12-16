@@ -7,7 +7,6 @@ import UniformTypeIdentifiers
 enum FinderIntegration {
   private static let app = Bundle.main.bundleURL.resolvingSymlinksInPath()
   private static let extensions = ["LivePhotoPreview", "LivePhotoThumbnail"]
-  private static let uti = "cn.local.livephotoarchive.document"
 
   static var installed: Bool {
     FileManager.default.urls(for: .applicationDirectory, in: [.localDomainMask, .userDomainMask])
@@ -66,16 +65,19 @@ enum FinderIntegration {
     Task {
       let report = await Task.detached(priority: .userInitiated) {
         let refreshed = LSRegisterURL(app as CFURL, true) == noErr
-        let declared = UTType(filenameExtension: "livepa")?.identifier == uti
+        let declared = UTType(filenameExtension: ArchiveIO.extensionName)?.identifier == ArchiveIO.typeIdentifier
+        let livp = UTType(filenameExtension: ArchiveIO.livpExtension)
+        let imported = livp?.identifier == ArchiveIO.livpTypeIdentifier
+          ? "已识别" : (livp?.isDeclared == true ? "系统使用其他类型，可通过「打开方式」选择此 App" : "未确认")
         let type = refreshed && declared ? "已识别" : "未确认，请重新打开应用"
         return
-          ([".livepa 文件类型　\(type)"]
+          ([".livepa 文件类型　\(type)", ".livp 文件类型　\(imported)"]
           + zip(["空格预览", "缩略图"], extensions).map {
             "\($0.0)　\(status($0.1))"
           }).joined(separator: "\n")
       }.value
       alert.informativeText =
-        "\(app.path)\n\n\(report)\n\n请选中 .livepa 按空格验证。若仍显示旧版，关闭预览并推出旧镜像，检查「系统设置」中的「快速查看」扩展。\n\n\(tip)"
+        "\(app.path)\n\n\(report)\n\n请选中 .livepa 或 .livp 按空格验证。若仍显示旧版，关闭预览并推出旧镜像，检查「系统设置」中的「快速查看」扩展。\n\n\(tip)"
       if alert.runModal() == .alertSecondButtonReturn {
         NSWorkspace.shared.activateFileViewerSelecting([app])
       }

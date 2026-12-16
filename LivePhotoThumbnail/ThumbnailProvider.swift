@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import QuickLookThumbnailing
 
 final class ThumbnailProvider: QLThumbnailProvider {
@@ -6,10 +7,18 @@ final class ThumbnailProvider: QLThumbnailProvider {
     for request: QLFileThumbnailRequest, _ handler: @escaping (QLThumbnailReply?, Error?) -> Void
   ) {
     do {
-      guard let image = NSImage(data: try ArchiveIO.poster(request.fileURL)) else {
-        throw ArchiveFailure("静态预览无法解码")
-      }
+      // LIVP contains the full still, not a small pre-rendered cover.
       let maxSize = request.maximumSize
+      let pixels = min(2048, max(maxSize.width, maxSize.height) * request.scale)
+      let data = try ArchiveIO.poster(request.fileURL)
+      guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+        let bitmap = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+          kCGImageSourceCreateThumbnailFromImageAlways: true,
+          kCGImageSourceCreateThumbnailWithTransform: true,
+          kCGImageSourceThumbnailMaxPixelSize: max(1, Int(pixels.rounded(.up))),
+        ] as CFDictionary)
+      else { throw ArchiveFailure("静态预览无法解码") }
+      let image = NSImage(cgImage: bitmap, size: .zero)
       let scale = min(maxSize.width / image.size.width, maxSize.height / image.size.height)
       let size = NSSize(
         width: max(1, image.size.width * scale), height: max(1, image.size.height * scale))

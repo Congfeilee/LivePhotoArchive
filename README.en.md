@@ -13,13 +13,14 @@ LivePhotoArchive packs the still and the MOV back together, losslessly, into a s
 - **Double-click to relive it.** Open a `.livepa` to see the still, press play for the motion, space to pause.
 - **System previews.** Quick Look and thumbnails in macOS Finder; thumbnails and preview pane in Windows Explorer.
 - **Lossless restore, any time.** Extract the original photo and MOV exactly as they were, or generate a `DCIM` folder layout to import back into iPhone Photos.
+- **Read third-party LIVP files on macOS 0.6.1+.** Preview supported files in Finder or the viewer. Convert verified pairs to `.livepa` or restore the original media directly. The app preserves unsupported or unverified files without converting them.
 - **Open format, open source.** GPL-3.0, with a published format specification. Your photos are not locked in a black box — in an emergency, the originals can be recovered from a copy of the archive with ordinary ZIP tools.
 
 ## Download
 
 | Platform | Package | Notes |
 | --- | --- | --- |
-| macOS 14+, Apple silicon | `LivePhotoArchive-0.6.0-macOS-arm64.dmg` | No Intel build |
+| macOS 14+, Apple silicon | [`LivePhotoArchive-0.6.1-macOS-arm64.dmg`](https://github.com/Congfeilee/LivePhotoArchive/releases/download/v0.6.1/LivePhotoArchive-0.6.1-macOS-arm64.dmg) | No Intel build |
 | Windows 11 x64 | `LivePhotoArchive-0.5.0-Lite-Setup-x64.exe` | Installer registers Explorer preview; checks for the .NET 10 desktop runtime |
 | Windows 11 x64, portable | `LivePhotoArchive-0.5.0-Windows-x64.zip` | Bundles .NET 10, larger download |
 | Windows 11 x64, .NET Framework | `LivePhotoArchive-0.5.0-Windows-net48-x64.zip` | Uses .NET Framework 4.8 / 4.8.1 |
@@ -28,8 +29,9 @@ Get them from the [Releases](https://github.com/Congfeilee/LivePhotoArchive/rele
 
 ## Good to know
 
-- Builds are not code-signed or notarized yet. On first launch macOS may warn that the developer cannot be verified; verify the download source and checksum before choosing "Open Anyway" in Privacy & Security settings. If your system reports actual malware or a damaged file, stop and re-download from the release page.
-- Since 0.5.0 only `.livepa` archives are read and written. Older `.lpa` / `.livephotoarchive` files and other tools' `.livp` files are left as ordinary files — restore originals with an older version first, then re-archive. Keep your original backups.
+- Mac builds are ad hoc signed, not Developer ID signed or notarized. Sparkle update signatures are separate. On first launch macOS may warn that the developer cannot be verified; verify the download source and checksum before choosing "Open Anyway" in Privacy & Security settings. If your system reports actual malware or a damaged file, stop and re-download from the release page.
+- The only native archive format is `.livepa`. For older `.lpa` / `.livephotoarchive` files, restore originals with an older version first, then re-archive. Keep your original backups.
+- Our independent [LIVP reader](FORMAT.md#livp-读取兼容) supports a subset of files. LIVP is used solely to describe compatibility, not affiliation or endorsement. Windows 0.5.0 treats `.livp` as an ordinary file.
 - Archives preserve the originals' EXIF and location data. Nothing leaves your machine.
 - HEIC/HEVC playback on Windows depends on system media extensions.
 

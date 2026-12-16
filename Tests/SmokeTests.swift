@@ -255,6 +255,7 @@ import Foundation
     try require(
       !ArchiveIO.safeEntry("../escape") && !ArchiveIO.safeEntry("/absolute")
         && !ArchiveIO.safeEntry("a/../../b"), "unsafe archive paths rejected")
+    try await testLIVP(base: base, input: input)
     let summary =
       "PASS — 2 synthetic PhotoKit pairs, original SHA-256 round trip, standalone image/movie, sidecar/unknown, mixed names, ambiguous IDs, camera layout, CRC/truncation/path rejection.\nPACKED \(packed.path)\nRESTORED \(restored.path)\nCAMERA \(camera.path)\n"
     try summary.write(

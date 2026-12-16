@@ -4,7 +4,7 @@
 
 把 iPhone 导出的照片和 MOV 无损打包成一个 `.livepa`，双击就能看照片、播放动态。需要导回 iPhone 时，可以取回原来的两份文件。归档、还原和预览都在本机完成。
 
-[**macOS 0.6.0**](https://github.com/Congfeilee/LivePhotoArchive/releases/tag/v0.6.0) · [**Windows 0.5.0**](https://github.com/Congfeilee/LivePhotoArchive/releases/tag/v0.5.0) · [格式规范 v1](FORMAT.md) · [GPL-3.0-only](LICENSE)
+[**macOS 0.6.1**](https://github.com/Congfeilee/LivePhotoArchive/releases/tag/v0.6.1) · [**Windows 0.5.0**](https://github.com/Congfeilee/LivePhotoArchive/releases/tag/v0.5.0) · [格式规范 v1](FORMAT.md) · [GPL-3.0-only](LICENSE)
 
 ## 选哪个安装包
 
@@ -15,9 +15,9 @@
 | Windows 11 x64，想安装并自动启用预览 | [`LivePhotoArchive-0.5.0-Lite-Setup-x64.exe`](https://github.com/Congfeilee/LivePhotoArchive/releases/download/v0.5.0/LivePhotoArchive-0.5.0-Lite-Setup-x64.exe) | 安装器会检测 .NET 10 桌面运行时 |
 | Windows 11 x64，不想单独安装运行时 | [`LivePhotoArchive-0.5.0-Windows-x64.zip`](https://github.com/Congfeilee/LivePhotoArchive/releases/download/v0.5.0/LivePhotoArchive-0.5.0-Windows-x64.zip) | 自带 .NET 10，体积较大 |
 | Windows 11 x64，想用系统已有的 .NET Framework | [`LivePhotoArchive-0.5.0-Windows-net48-x64.zip`](https://github.com/Congfeilee/LivePhotoArchive/releases/download/v0.5.0/LivePhotoArchive-0.5.0-Windows-net48-x64.zip) | .NET Framework 4.8 或 4.8.1，无需 .NET 10 |
-| Mac，Apple 芯片，macOS 14 或更新版本 | [`LivePhotoArchive-0.6.0-macOS-arm64.dmg`](https://github.com/Congfeilee/LivePhotoArchive/releases/download/v0.6.0/LivePhotoArchive-0.6.0-macOS-arm64.dmg) | 无需安装 Xcode，不提供 Intel 版 |
+| Mac，Apple 芯片，macOS 14 或更新版本 | [`LivePhotoArchive-0.6.1-macOS-arm64.dmg`](https://github.com/Congfeilee/LivePhotoArchive/releases/download/v0.6.1/LivePhotoArchive-0.6.1-macOS-arm64.dmg) | 无需安装 Xcode，不提供 Intel 版 |
 
-**升级前请注意**　从 0.5.0 起只读写 `.livepa` 归档。旧后缀 `.lpa`、`.livephotoarchive` 和其他工具的 `.livp` 不再作为归档打开或还原，扫描时按普通文件保留。建议先用旧版取回旧存档里的原片，再用新版归档。请保留原始备份。
+**升级前请注意**　项目只写入 `.livepa`。旧后缀 `.lpa`、`.livephotoarchive` 不再作为归档打开或还原，建议先用旧版取回原片。第三方 LIVP 读取功能仅在 Mac 0.6.1 及以上版本提供，Windows 0.5.0 仍将其作为普通文件保留。请保留原始备份。
 
 ## Windows 安装与资源管理器预览
 
@@ -52,6 +52,15 @@
 
 **访达缩略图和快速查看**　两个扩展随 App 一起复制，macOS 在识别应用时发现它们，无需另外安装插件。若系统要求批准，需由用户确认。选中 `.livepa`，按空格打开「快速查看」，移到照片上点播放。若没有缩略图，按 `⌘J` 勾选「显示图标预览」。若仍无预览，在「系统设置」搜索「扩展」或「快速查看」，检查 LivePhotoArchive 的预览和缩略图扩展是否启用。退出旧版、推出旧镜像，重新打开「应用程序」里的新版再试。
 
+## 读取第三方 LIVP（macOS 0.6.1 起）
+
+本项目独立实现了部分 `.livp` 文件的读取功能。LIVP 仅用于说明文件兼容性，不代表与相关软件或服务提供方存在合作、授权或认证关系。
+
+- **查看**：用「打开方式」选择 LivePhotoArchive，或在应用中按 `⌘O`。已安装的两个访达扩展也支持 `.livp` 的缩略图与空格预览。如果系统为该后缀选择了其他类型，访达预览可能由其他应用提供。
+- **转换**：选择包含 `.livp` 的文件夹。标记为「LIVP」的项目可以直接「归档为 .livepa」，沿用外层文件名，原始图片和视频不转码。转换不保留 ZIP 注释等容器信息，不生成新的 `.livp`。
+- **还原**：也可以跳过转换，直接「还原原片」，选平铺或相机目录。相机模式生成同编号的照片和视频，例如 `IMG_0001.JPG`、`IMG_0001.MOV`。在 Mac 通过验证不代表每台 iPhone 都能导入或编辑主要照片。
+- **查看不等于验证成功**：支持的容器结构为根目录一张 JPEG/HEIC/HEIF 和一个 MOV/MP4。只有 Apple 关联标识一致且通过 PhotoKit 验证才会转换或还原。缺件、额外文件、校验失败或不支持的变体会提示并原样复制，相机模式下放在所选位置的 `Preserved`。详见[兼容边界](FORMAT.md#livp-读取兼容)。
+
 ## 归档照片和 MOV
 
 1. 从 iPhone「照片」导出未修改的原片，或隔空投送时选择「所有照片数据」。每组照片和 MOV 放在同一个文件夹中，文件名可以不同。
@@ -84,7 +93,7 @@
 - `.livepa` 使用本项目的[开放容器格式](FORMAT.md)，采用 ZIP STORE，不重新编码原片。v1 单包小于 4 GiB，不支持 ZIP64、加密或分卷。应急时可用 ZIP 工具从**副本**的 `originals/` 取出文件。CRC32 和 SHA-256 用于检查内容完整性，不能证明来源可信。
 - 无需账户或上传照片。存档保留原有 EXIF 和可能存在的地点信息。操作记录含文件名、路径和处理结果，反馈前请脱敏。Windows 保存在 `%LOCALAPPDATA%\LivePhotoArchive\Reports`，Mac 保存在 `~/Library/Application Support/LivePhotoArchive/Reports/`。
 - Mac 打开归档工具时默认每天检查 GitHub Releases，独立看图和快速查看不会触发自动检查。可在右下角版本菜单关闭或手动检查。Windows 请从发行页下载新版。
-- 自 Mac 0.6.0 起，从「应用程序」启动后可在应用内安装有签名更新清单的新版本。默认仅自动检查正式版；可另行开启「自动下载正式版并在退出时安装」，或选择手动检查预发布版。扫描、归档和还原期间不会因更新提前重启。旧版升级到 0.6.0 仍需手动拖入一次。
+- 自 Mac 0.6.0 起，从「应用程序」启动后可在应用内安装有签名更新清单的新版本。默认仅自动检查正式版；可另行开启「自动下载正式版并在退出时安装」，或选择手动检查预发布版。扫描、归档和还原期间不会因更新提前重启。从 0.5.1 或更早版本升级需手动安装一次。
 - 更新清单和 DMG 由 Sparkle 校验 Ed25519 签名，不能替代 Apple 的 Developer ID 签名或公证。没有更新清单的版本只能去发布页手动安装。
 
 ## 源码和测试

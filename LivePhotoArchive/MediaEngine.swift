@@ -125,7 +125,14 @@ enum MediaEngine {
       }
     }
   }
+  private static func validatedID(photo: URL, video: URL, expected: String? = nil) async throws -> String {
+    guard let id = photoID(photo), expected == nil || id == expected?.uppercased(),
+      try await movieID(video) == id, await isNativeLivePhoto(photo: photo, video: video)
+    else { throw ArchiveFailure("关联标识缺失、不一致或未通过 PhotoKit 验证") }
+    return id
+  }
   static func classify(_ url: URL) -> String {
+    if url.pathExtension.lowercased() == ArchiveIO.livpExtension { return "LIVP" }
     if ArchiveIO.readableExtensions.contains(url.pathExtension.lowercased()) { return "存档" }
     let type = UTType(filenameExtension: url.pathExtension)
     if type?.conforms(to: .image) == true { return "照片" }
@@ -208,6 +215,20 @@ enum MediaEngine {
           warnings.append("\(url.lastPathComponent) — \(error.localizedDescription)")
         }
       }
+      if kind == "LIVP" {
+        let temp = fm.temporaryDirectory.appendingPathComponent("livp-scan-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: temp) }
+        do {
+          let pair = try ArchiveIO.extractPair(url, into: temp)
+          identifiers[url] = try await validatedID(photo: pair.photo, video: pair.video)
+          notes[url] = "已通过 PhotoKit 验证，可归档或直接还原"
+        } catch {
+          try Task.checkCancellation()
+          kinds[url] = "其他文件"
+          notes[url] = "LIVP 原样保留：\(error.localizedDescription)"
+          warnings.append("\(url.lastPathComponent) — \(error.localizedDescription)")
+        }
+      }
       if kind == "存档" {
         do { _ = try ArchiveIO.manifest(url) } catch {
           kinds[url] = "其他文件"
@@ -277,10 +298,7 @@ enum MediaEngine {
     guard item.kind == "实况照片", let identifier = item.contentIdentifier, item.files.count == 2 else {
       throw ArchiveFailure("缺少可靠的实况配对")
     }
-    guard photoID(item.files[0]) == identifier.uppercased(),
-      try await movieID(item.files[1]) == identifier.uppercased(),
-      await isNativeLivePhoto(photo: item.files[0], video: item.files[1])
-    else { throw ArchiveFailure("资源在扫描后发生变化或未通过 PhotoKit 验证，请重新扫描") }
+    _ = try await validatedID(photo: item.files[0], video: item.files[1], expected: identifier)
     let temp = fm.temporaryDirectory.appendingPathComponent("lpa-pack-\(UUID().uuidString)")
     try fm.createDirectory(at: temp, withIntermediateDirectories: true)
     defer { try? fm.removeItem(at: temp) }
@@ -383,7 +401,8 @@ enum MediaEngine {
         $0.deletingPathExtension().lastPathComponent.uppercased()
       })
     func cameraURL(_ ext: String, index: Int) -> URL {
-      mediaRoot.appendingPathComponent(String(format: "IMG_%04d", index) + "." + ext.uppercased())
+      let suffix = ext.lowercased() == "jpeg" ? "JPG" : ext.uppercased()
+      return mediaRoot.appendingPathComponent(String(format: "IMG_%04d", index) + "." + suffix)
     }
     func nextCameraIndex() throws -> Int {
       while cameraIndex <= 9999 {
@@ -422,38 +441,47 @@ enum MediaEngine {
       }
       progress("\(reverse ? "还原" : "转换") \(index+1)/\(scan.items.count)  \(item.name)")
       var created: [URL] = []
+      let action: String
       do {
-        if !reverse && item.kind == "实况照片" {
+        let temp = fm.temporaryDirectory.appendingPathComponent("lpa-media-\(UUID().uuidString)")
+        defer {
+          if item.kind == "LIVP" || (reverse && item.kind == "存档") { try? fm.removeItem(at: temp) }
+        }
+        if !reverse && (item.kind == "实况照片" || item.kind == "LIVP") {
+          action = "packed"
+          var source = item
+          let livp = item.kind == "LIVP"
+          if livp {
+            let pair = try ArchiveIO.extractPair(item.files[0], into: temp)
+            source.kind = "实况照片"
+            source.files = [pair.photo, pair.video]
+            source.name = item.files[0].deletingPathExtension().lastPathComponent
+          }
           let destination = unique(
-            output.appendingPathComponent(item.name).appendingPathExtension(
+            output.appendingPathComponent(source.name).appendingPathExtension(
               ArchiveIO.extensionName), reserved: &reserved)
-          try await pack(item, root: scan.root, destination: destination)
+          try await pack(source, root: livp ? temp : scan.root, destination: destination)
           created.append(destination)
-        } else if reverse && item.kind == "存档" {
-          let temp = fm.temporaryDirectory.appendingPathComponent(
-            "lpa-restore-\(UUID().uuidString)")
-          defer { try? fm.removeItem(at: temp) }
-          let manifest = try ArchiveIO.unpack(item.files[0], into: temp)
-          guard let photo = manifest.resources.first(where: { $0.role == "photo" }),
-            let video = manifest.resources.first(where: { $0.role == "video" }),
-            photoID(temp.appendingPathComponent(photo.entry))
-              == manifest.contentIdentifier.uppercased(),
-            try await movieID(temp.appendingPathComponent(video.entry))
-              == manifest.contentIdentifier.uppercased(),
-            await isNativeLivePhoto(
-              photo: temp.appendingPathComponent(photo.entry),
-              video: temp.appendingPathComponent(video.entry))
-          else { throw ArchiveFailure("存档内照片和视频的关联标识不一致，未导出") }
+        } else if reverse && (item.kind == "存档" || item.kind == "LIVP") {
+          action = "restored"
+          let pair = try ArchiveIO.extractPair(item.files[0], into: temp)
+          _ = try await validatedID(photo: pair.photo, video: pair.video,
+            expected: pair.identifier ?? item.contentIdentifier)
+          let resources = [(pair.photo, pair.photoName), (pair.video, pair.videoName)]
           let pairIndex = layout == .camera ? try nextCameraIndex() : 0
           // Allocate a common base in flat mode to assist importers that also use names.
-          var base = URL(fileURLWithPath: photo.originalName).deletingPathExtension()
-            .lastPathComponent
+          var base = (pair.photoName as NSString).deletingPathExtension
+          // Some cloud exports name both entries after the still, e.g. IMG.JPG.jpeg + IMG.JPG.mov.
+          if base == (pair.videoName as NSString).deletingPathExtension,
+            ["heic", "heif", "jpg", "jpeg"].contains((base as NSString).pathExtension.lowercased()) {
+            base = (base as NSString).deletingPathExtension
+          }
           if layout == .flat {
             let originalBase = base
             var suffix = 2
-            while manifest.resources.contains(where: { resource in
+            while resources.contains(where: { _, name in
               let candidate = mediaRoot.appendingPathComponent(base).appendingPathExtension(
-                URL(fileURLWithPath: resource.originalName).pathExtension)
+                (name as NSString).pathExtension)
               return reserved.contains(candidate.standardizedFileURL.path.lowercased())
                 || fm.fileExists(atPath: candidate.path)
             }) {
@@ -461,17 +489,18 @@ enum MediaEngine {
               suffix += 1
             }
           }
-          for resource in manifest.resources {
-            let ext = URL(fileURLWithPath: resource.originalName).pathExtension
+          for (source, name) in resources {
+            let ext = (name as NSString).pathExtension
             let target =
               layout == .camera
               ? cameraURL(ext, index: pairIndex)
               : mediaRoot.appendingPathComponent(base).appendingPathExtension(ext)
             reserved.insert(target.standardizedFileURL.path.lowercased())
-            try verifiedCopy(temp.appendingPathComponent(resource.entry), to: target)
+            try verifiedCopy(source, to: target)
             created.append(target)
           }
         } else {
+          action = "copied"
           // Include every unmatched file and sidecar, including unknown types.
           let pairIndex =
             reverse && layout == .camera && item.kind == "实况照片" ? try nextCameraIndex() : nil
@@ -501,7 +530,7 @@ enum MediaEngine {
           .init(
             sources: item.files.map { relative($0, root: scan.root) },
             outputs: created.map { relative($0, root: output) },
-            action: reverse ? "restored" : item.kind == "实况照片" ? "packed" : "copied", error: nil))
+            action: action, error: nil))
       } catch {
         for url in created { try? fm.removeItem(at: url) }
         report.entries.append(

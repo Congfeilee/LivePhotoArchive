@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 @MainActor final class WorkspaceModel: ObservableObject {
   @Published var scan: ScanResult?
   @Published var selection: UUID?
-  @Published var status = "选择一个文件夹，扫描原始照片、视频或 .livepa 存档"
+  @Published var status = "选择一个文件夹，扫描原始照片、视频、.livepa 或 .livp"
   @Published var busy = false
   @Published var reverse = false
   @Published var layout = ExportLayout.flat
@@ -63,7 +63,7 @@ import UniformTypeIdentifiers
           model.selection = result.items.first?.id
           model.busy = false
           model.status =
-            "已检查 \(result.fileCount) 个文件，忽略 \(result.ignoredCount) 个系统辅助项，识别 \(result.items.filter{$0.kind == "实况照片"}.count) 组实况照片"
+            "已检查 \(result.fileCount) 个文件，忽略 \(result.ignoredCount) 个系统辅助项，识别 \(result.items.filter{$0.kind == "实况照片" || $0.kind == "LIVP"}.count) 组实况照片"
         }
       } catch {
         await MainActor.run {
@@ -269,14 +269,18 @@ struct ContentView: View {
       .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary)).help(url?.path ?? hint)
   }
   private func outputName(_ item: MediaItem) -> String {
+    if !model.reverse && item.kind == "LIVP" {
+      return item.files[0].deletingPathExtension().lastPathComponent + ".livepa"
+    }
+    if model.reverse && model.layout == .camera && item.kind == "其他文件" { return "Preserved/" + item.name }
     if !model.reverse && item.kind == "实况照片" { return item.name + ".livepa" }
     if model.reverse && model.layout == .camera && item.kind != "其他文件" { return "DCIM/100CANON/IMG_####" }
-    if model.reverse && item.kind == "存档" { return "同名照片 + 视频（按归档记录）" }
+    if model.reverse && ["存档", "LIVP"].contains(item.kind) { return "同名照片 + 视频（按归档记录）" }
     return item.files.map { $0.lastPathComponent }.joined(separator: " + ")
   }
   func icon(_ kind: String) -> String {
     switch kind {
-    case "实况照片": return "livephoto"
+    case "实况照片", "LIVP": return "livephoto"
     case "存档": return "archivebox"
     case "照片": return "photo"
     case "视频": return "video"
@@ -296,9 +300,9 @@ private struct ScanThumbnail: View {
     }.frame(width: 54, height: 44).clipShape(RoundedRectangle(cornerRadius: 5))
       .task(id: item.id) {
         image = nil
-        guard ["照片", "实况照片", "存档"].contains(item.kind) else { return }
+        guard ["照片", "实况照片", "存档", "LIVP"].contains(item.kind) else { return }
         let sourceURL = item.files[0]
-        let archive = item.kind == "存档"
+        let archive = item.kind == "存档" || item.kind == "LIVP"
         let bitmap = await Task.detached(priority: .utility) { () -> CGImage? in
           let source: CGImageSource?
           if archive {
@@ -337,16 +341,14 @@ private struct ScanThumbnail: View {
       temporary = directory
       task = Task {
         do {
-          let result = try await Task.detached { try ArchiveIO.unpack(url, into: directory) }.value
+          let result = try await Task.detached { try ArchiveIO.extractPair(url, into: directory) }.value
           guard !Task.isCancelled else {
             try? FileManager.default.removeItem(at: directory)
             return
           }
-          guard let photo = result.resources.first(where: { $0.role == "photo" }),
-            let video = result.resources.first(where: { $0.role == "video" })
-          else { throw ArchiveFailure("缺少照片或视频") }
-          image = NSImage(contentsOf: directory.appendingPathComponent(photo.entry))
-          player = AVPlayer(url: directory.appendingPathComponent(video.entry))
+          guard let photo = NSImage(contentsOf: result.photo) else { throw ArchiveFailure("无法解码照片") }
+          image = photo
+          player = AVPlayer(url: result.video)
         } catch {
           if !Task.isCancelled { self.error = error.localizedDescription }
           try? FileManager.default.removeItem(at: directory)

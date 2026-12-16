@@ -18,6 +18,39 @@
 				<string>cn.local.livephotoarchive.document</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>LIVP Live Photo</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>cn.local.livephotoarchive.livp</string>
+			</array>
+		</dict>
+	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>cn.local.livephotoarchive.livp</string>
+			<key>UTTypeDescription</key>
+			<string>LIVP Live Photo</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.content</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>livp</string>
+				</array>
+			</dict>
+		</dict>
 	</array>
 	<key>SUAllowsAutomaticUpdates</key>
 	<true/>

@@ -17,12 +17,9 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
       "lpa-ql-\(UUID().uuidString)")
     temporary = directory
     do {
-      let manifest = try await Task.detached { try ArchiveIO.unpack(url, into: directory) }.value
+      let pair = try await Task.detached { try ArchiveIO.extractPair(url, into: directory) }.value
       guard temporary == directory, !Task.isCancelled else { throw CancellationError() }
-      guard let still = manifest.resources.first(where: { $0.role == "photo" }),
-        let movie = manifest.resources.first(where: { $0.role == "video" })
-      else { throw ArchiveFailure("缺少媒体资源") }
-      photo = NSImage(contentsOf: directory.appendingPathComponent(still.entry))
+      photo = NSImage(contentsOf: pair.photo)
       if photo == nil { photo = NSImage(data: try ArchiveIO.poster(url)) }
       guard let photo, photo.size.width > 0, photo.size.height > 0 else {
         throw ArchiveFailure("无法读取照片")
@@ -31,7 +28,7 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
       preferredContentSize = NSSize(
         width: max(280, round(photo.size.width * ratio)),
         height: round(photo.size.height * ratio))
-      player = AVPlayer(url: directory.appendingPathComponent(movie.entry))
+      player = AVPlayer(url: pair.video)
       content.configure(image: photo, player: player)
     } catch {
       if temporary == directory {

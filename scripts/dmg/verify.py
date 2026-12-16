@@ -26,9 +26,14 @@ assert info['SURequireFeedBundleIdentifier'] and info['SUSignedFeedFailureExpira
 assert not info['SUAllowsPackageUpdates'] and not info['SUEnableAutomaticChecks']
 [exported] = info['UTExportedTypeDeclarations']
 assert exported['UTTypeTagSpecification']['public.filename-extension'] == ['livepa']
-[document] = info['CFBundleDocumentTypes']
+[document, viewer] = info['CFBundleDocumentTypes']
 uti = ['cn.local.livephotoarchive.document']
 assert [exported['UTTypeIdentifier']] == document['LSItemContentTypes'] == uti
+[imported] = info['UTImportedTypeDeclarations']
+assert imported['UTTypeTagSpecification']['public.filename-extension'] == ['livp']
+assert viewer['CFBundleTypeRole'] == 'Viewer' and viewer['LSHandlerRank'] == 'Alternate'
+assert [imported['UTTypeIdentifier']] == viewer['LSItemContentTypes'] == ['cn.local.livephotoarchive.livp']
+uti += viewer['LSItemContentTypes']
 for name, point in [('LivePhotoPreview', 'preview'), ('LivePhotoThumbnail', 'thumbnail')]:
     plugin = plistlib.loads((contents / f'PlugIns/{name}.appex/Contents/Info.plist').read_bytes())
     assert plugin['CFBundleIdentifier'] == info['CFBundleIdentifier'] + '.' + name
@@ -36,4 +41,4 @@ for name, point in [('LivePhotoPreview', 'preview'), ('LivePhotoThumbnail', 'thu
     ext = plugin['NSExtension']
     assert ext['NSExtensionPointIdentifier'] == 'com.apple.quicklook.' + point
     assert ext['NSExtensionAttributes']['QLSupportedContentTypes'] == uti
-print('PASS — Finder layout, Applications link, license, signed Sparkle updates, .livepa and both Quick Look extensions')
+print('PASS — Finder layout, Applications link, license, signed Sparkle updates, .livepa/.livp and both Quick Look extensions')
