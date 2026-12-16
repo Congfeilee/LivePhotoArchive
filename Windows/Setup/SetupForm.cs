@@ -8,7 +8,7 @@ using System.Reflection;
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("LivePhotoArchive.SetupTests")]
 [assembly: AssemblyTitle("LivePhotoArchive 精简版安装程序")]
 [assembly: AssemblyProduct("LivePhotoArchive")]
-[assembly: AssemblyVersion("0.5.0.0")]
+[assembly: AssemblyVersion("0.6.1.0")]
 
 namespace LivePhotoArchive.Setup
 {
@@ -26,13 +26,18 @@ namespace LivePhotoArchive.Setup
         private readonly Func<Status[]> detect;
         private readonly Color teal = Color.FromArgb(0, 101, 92);
         private readonly Color gray = Color.FromArgb(74, 87, 105);
-        internal readonly CheckBox Explorer = new CheckBox { Checked = true, Text = "注册资源管理器缩略图、预览窗格和打开方式（保留默认应用）" };
-        internal Func<string, bool> Register = RegisterExplorer;
-        private static bool RegisterExplorer(string folder)
+        internal readonly CheckBox Explorer = new CheckBox { Checked = true, Text = "注册 LivePA / LIVP 缩略图、预览窗格和打开方式（保留默认应用）" };
+        internal Func<string, bool> Register;
+        private bool RegisterExplorer(string folder)
         {
             using (var process = Process.Start(new ProcessStartInfo(Path.Combine(folder, "LivePhotoArchive.exe"), "--register-explorer") { UseShellExecute = false }))
-                return process.WaitForExit(30000) && process.ExitCode == 0;
+            {
+                if (!process.WaitForExit(30000)) return false;
+                livpConflict = process.ExitCode == 2;
+                return process.ExitCode == 0 || livpConflict;
+            }
         }
+        private bool livpConflict;
         private bool installed;
         private readonly Func<string, bool> confirm;
         private bool offered;
@@ -70,6 +75,7 @@ namespace LivePhotoArchive.Setup
                 MessageBoxIcon.Information) == DialogResult.Yes);
             openPage = launch ?? (url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }));
             SuspendLayout();
+            Register = RegisterExplorer;
             Text = "LivePhotoArchive  ·  精简版安装";
             Font = new Font("Microsoft YaHei UI", 9.5f);
             BackColor = Color.White;
@@ -81,7 +87,7 @@ namespace LivePhotoArchive.Setup
             AutoScaleMode = AutoScaleMode.Dpi;
             ClientSize = new Size(594, 544);
             TextAt("安装 LivePhotoArchive", 22, 14, 365, 44, 17, ForeColor);
-            TextAt("精简版  0.5.0   /   Windows x64", 365, 18, 214, 36, 9, gray);
+            TextAt("精简版  0.6.1   /   Windows x64", 365, 18, 214, 36, 9, gray);
             TextAt("运行环境", 24, 66, 136, 28, 11, teal);
             var tips = new[] { "必需 · 查看器和资源管理器集成都需要", "可选 · 归档 HEIC 照片时读取图像", "可选 · 解码部分 HEIC 和 MOV，商店可能收费" };
             for (int i = 0; i < 3; i++)
@@ -100,7 +106,7 @@ namespace LivePhotoArchive.Setup
             Hint.UseMnemonic = false;
             Controls.Add(Hint);
             TextAt("安装位置", 24, 346, 104, 27, 10, ForeColor);
-            locationNote = TextAt("将在此位置新建 “LivePhotoArchive Lite 0.5.0” 文件夹", 112, 346, 458, 27, 9, gray);
+            locationNote = TextAt("将在此位置新建 “LivePhotoArchive Lite 0.6.1” 文件夹", 112, 346, 458, 27, 9, gray);
             LocationBox.SetBounds(26, 384, 433, 30);
             LocationBox.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs");
             LocationBox.ReadOnly = true;
@@ -199,7 +205,7 @@ namespace LivePhotoArchive.Setup
                 {
                     bool ok;
                     try { ok = Register(folder); } catch (Exception) { ok = false; }
-                    Hint.Text = ok ? "安装完成。已启用预览，请重新打开资源管理器窗口。" : "安装完成，但预览注册失败。请启动应用，点击“资源管理器集成…”重试并查看原因。";
+                    Hint.Text = livpConflict ? "安装完成。已保留其他应用的 LIVP 注册项，部分预览可能由其他应用提供。" : ok ? "安装完成。已启用预览，请重新打开资源管理器窗口。" : "安装完成，但预览注册失败。请启动应用，点击“资源管理器集成…”重试并查看原因。";
                 }
             }
             catch (Exception ex) { MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }

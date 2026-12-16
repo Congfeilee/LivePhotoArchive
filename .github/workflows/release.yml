@@ -2,8 +2,8 @@ name: Desktop release
 on:
   workflow_dispatch:
   push:
-    branches: [release-0.5.0]
-    tags: [v0.5.0]
+    branches: [release-windows-0.6.1]
+    tags: [windows-v0.6.1]
 permissions:
   contents: read
 jobs:
@@ -19,13 +19,17 @@ jobs:
           set -eo pipefail
           ./scripts/test.sh | tee "$RUNNER_TEMP/results.log"
           packed=$(sed -n 's/^PACKED //p' "$RUNNER_TEMP/results.log")
-          cp "$packed/TEST_001.livepa" synthetic.livepa
+          cp "$packed/TEST_002.livepa" synthetic.livepa
+          cp "$(dirname "$packed")/compressed.livp" compressed.livp
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic
-          path: synthetic.livepa
+          path: |
+            synthetic.livepa
+            compressed.livp
           if-no-files-found: error
       - name: Package app and both Quick Look extensions
+        if: github.event_name == 'workflow_dispatch'
         run: |
           command -v xcodegen || brew install xcodegen
           python3 -m venv "$RUNNER_TEMP/dmg-env"
@@ -33,6 +37,7 @@ jobs:
           python3 -m pip install dmgbuild==1.6.5
           ./scripts/package-macos.sh
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: mac-release
           path: build/*.dmg
@@ -62,11 +67,14 @@ jobs:
           ./publish.ps1 -Msvc -Lite -Output artifacts/lite
           $env:LIVEPA_CLEAN_VM = '1'
           ./Setup/run.ps1 -Output artifacts/lite 2>&1 | Tee-Object -Variable setupResults
-          if ($setupResults -notcontains 'Passed: 29') { throw 'Missing clean-VM installer checks' }
+          if ($setupResults -notcontains 'Passed: 32') { throw 'Missing clean-VM installer checks' }
+          foreach ($path in 'net48/LivePhotoArchive.exe','net10/LivePhotoArchive.exe','lite/LivePhotoArchive.exe','lite/LivePhotoArchive-0.6.1-Lite-Setup-x64.exe') {
+            if ((Get-Item "artifacts/$path").VersionInfo.FileVersion -ne '0.6.1.0') { throw "Unexpected version: $path" }
+          }
           New-Item -ItemType Directory artifacts/packages
           Copy-Item artifacts/lite/*-Setup-x64.exe artifacts/packages/
-          Compress-Archive artifacts/net48/* artifacts/packages/LivePhotoArchive-0.5.0-Windows-net48-x64.zip
-          Compress-Archive artifacts/net10/* artifacts/packages/LivePhotoArchive-0.5.0-Windows-x64.zip
+          Compress-Archive artifacts/net48/* artifacts/packages/LivePhotoArchive-0.6.1-Windows-net48-x64.zip
+          Compress-Archive artifacts/net10/* artifacts/packages/LivePhotoArchive-0.6.1-Windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: windows-release
@@ -87,8 +95,8 @@ jobs:
       - name: Extract both portable packages and build the test harness
         working-directory: Windows
         run: |
-          Expand-Archive ../packages/LivePhotoArchive-0.5.0-Windows-net48-x64.zip artifacts/net48
-          Expand-Archive ../packages/LivePhotoArchive-0.5.0-Windows-x64.zip artifacts/net10
+          Expand-Archive ../packages/LivePhotoArchive-0.6.1-Windows-net48-x64.zip artifacts/net48
+          Expand-Archive ../packages/LivePhotoArchive-0.6.1-Windows-x64.zip artifacts/net10
           dotnet new globaljson --sdk-version 10.0.100 --roll-forward latestFeature
           dotnet build LivePhotoArchive.slnx -c Release -p:Framework48=true -v:q 2>&1 | Tee-Object -Variable result
           if ($LASTEXITCODE) { Write-Output "::error::$(($result | Select-Object -First 4) -join ' ')"; exit 1 }
@@ -103,16 +111,48 @@ jobs:
           $env:LIVEPA_SERVER_TEST = '1'
           ./ShellTests/bin/Release/net48/ShellTests.exe ../packages/synthetic.livepa artifacts/net48 artifacts/net10 2>&1 | Tee-Object -Variable result
           if ($LASTEXITCODE) { Write-Output "::error::$(($result | Select-Object -Last 12) -join ' ')"; exit 1 }
-  publish:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.5.0'
+      - name: Convert the synthetic Mac LIVP on both Windows runtimes
+        working-directory: Windows
+        run: |
+          ./Tests/bin/Release/net48/Tests.exe --livp-interop ../packages/compressed.livp ../packages/synthetic.livepa artifacts/legacy 2>&1 | Tee-Object -Variable result
+          if ($LASTEXITCODE) { Write-Output "::error::$(($result | Select-Object -Last 5) -join ' ')"; exit 1 }
+          dotnet build Tests -c Release -v:q
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet Tests/bin/Release/net10.0-windows/Tests.dll --livp-interop ../packages/compressed.livp ../packages/synthetic.livepa artifacts/modern 2>&1 | Tee-Object -Variable result
+          if ($LASTEXITCODE) { Write-Output "::error::$(($result | Select-Object -Last 5) -join ' ')"; exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roundtrip
+          path: |
+            Windows/artifacts/legacy/compressed.livepa
+            Windows/artifacts/modern/compressed.livepa
+          if-no-files-found: error
+  photokit:
     needs: integration
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: roundtrip
+          path: roundtrip
+      - name: Verify both Windows archives with the macOS reader and PhotoKit
+        run: |
+          xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -parse-as-library LivePhotoArchive/Archive.swift LivePhotoArchive/MediaEngine.swift Windows/Tests/VerifyInterop.swift -o "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check" roundtrip/{legacy,modern}/compressed.livepa
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/tags/windows-v0.6.1'
+    needs: photokit
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: '*-release'
+          name: windows-release
           path: packages
           merge-multiple: true
       - name: Publish verified binaries
@@ -120,8 +160,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd packages
-          test "$(ls -1 | wc -l)" -eq 4
-          sha256sum LivePhotoArchive-* > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title 'LivePhotoArchive 0.5.0' \
-            --notes 'Windows 和 macOS 统一了归档与还原界面。悬停播放，空格原位暂停，点击停止回到照片。Windows 精简安装器默认注册预览，Mac 内含两个访达扩展。仅支持 .livepa，旧存档请先用旧版还原。安装包未经发布者签名或 Apple 公证。请参阅 [安装和使用说明](https://github.com/Congfeilee/LivePhotoArchive#readme)。' \
-            LivePhotoArchive-* SHA256SUMS.txt
+          test "$(ls -1 | wc -l)" -eq 3
+          # v0.6.1 already identifies the released Mac build. Never move its tag or replace its assets.
+          gh release view v0.6.1 --repo "$GITHUB_REPOSITORY" --json assets,isDraft,isPrerelease > ../release.json
+          jq -e '(.isDraft or .isPrerelease | not) and ([.assets[].name] | sort == ["LivePhotoArchive-0.6.1-macOS-arm64.dmg", "SHA256SUMS.txt", "macOS-arm64.xml"])' ../release.json
+          sha256sum LivePhotoArchive-0.6.1-* > SHA256SUMS-Windows.txt
+          cat > ../notes.md <<'NOTES'
+          ### 下载 0.6.1
+          - **Windows 11 x64**：推荐 `LivePhotoArchive-0.6.1-Lite-Setup-x64.exe`。安装器检测 .NET 10 桌面运行时，默认注册 LivePA 和 LIVP 的缩略图、预览窗格和打开方式。Windows 程序未签名，请核对 `SHA256SUMS-Windows.txt`。
+          - **Windows 便携版**：`Windows-net48-x64.zip` 使用 .NET Framework 4.8，不需要 .NET 10；`Windows-x64.zip` 自带 .NET 10。解压到固定位置，从新版「资源管理器集成…」启用或更新预览。
+          - **macOS 14 或更高版本，Apple 芯片**：下载 `LivePhotoArchive-0.6.1-macOS-arm64.dmg`。已安装 0.6.0 可在应用内选择「检查更新」。从 0.5.1 或更早版本升级请手动安装：退出旧版，打开 DMG，将 App 拖入「应用程序」并确认替换。推出镜像，从「应用程序」启动一次。可从版本菜单选择「检查访达预览…」。
+
+          ### 第三方 LIVP 读取支持
+          - 在访达中查看缩略图、按空格快速查看；在资源管理器中查看缩略图、按 Alt+P 预览照片。用 LivePhotoArchive 打开可播放动态。
+          - 选择包含 `.livp` 的文件夹，批量转换为 `.livepa`，原始图片和视频不转码。也可直接还原原片，选择平铺或相机目录 `DCIM/100CANON`。
+          - 支持部分 STORE、DEFLATE 容器。两端都检查照片和视频的 Apple 关联标识。macOS 使用 PhotoKit 验证，Windows 检查视频轨道和实况定帧元数据。无法验证的包原样复制，相机模式下放入 `Preserved`。请保留源文件。
+          - 仅写入 `.livepa`，不生成 `.livp`。LIVP 读取功能为独立实现，仅说明兼容性，不代表官方合作或认证。详见[支持范围](https://github.com/Congfeilee/LivePhotoArchive/blob/windows-v0.6.1/FORMAT.md#livp-读取兼容)。
+
+          `macOS-arm64.xml` 供 Mac 更新器使用，无需手动下载。Mac 的 SHA-256 见 `SHA256SUMS.txt`。Sparkle 签名不等于 Apple 公证，Mac 版仍采用本地临时签名。
+
+          [两端安装与使用说明](https://github.com/Congfeilee/LivePhotoArchive/blob/windows-v0.6.1/README.md) · [Windows 0.6.1 源码](https://github.com/Congfeilee/LivePhotoArchive/tree/windows-v0.6.1) · [macOS 0.6.1 源码](https://github.com/Congfeilee/LivePhotoArchive/tree/v0.6.1)
+          NOTES
+          gh release upload v0.6.1 --repo "$GITHUB_REPOSITORY" LivePhotoArchive-0.6.1-* SHA256SUMS-Windows.txt
+          gh release edit v0.6.1 --repo "$GITHUB_REPOSITORY" --title 'LivePhotoArchive 0.6.1 · macOS 和 Windows 支持 LIVP 预览、转换与还原' --notes-file ../notes.md

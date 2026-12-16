@@ -9,7 +9,8 @@ namespace LivePhotoArchive.Viewer;
 internal sealed class Preview : IAsyncDisposable
 {
     private DirectoryInfo? folder;
-    public string MoviePath => Path.Combine(folder!.FullName, "motion.mov");
+    private string movieExtension = ".mov";
+    public string MoviePath => Path.Combine(folder!.FullName, "motion" + movieExtension);
     public int Rotation { get; private set; }
 
     private static BitmapSource Decode(byte[] jpeg)
@@ -27,8 +28,16 @@ internal sealed class Preview : IAsyncDisposable
 
     public void Prepare(string path, Action<BitmapSource> display, CancellationToken token)
     {
-        using var archive = Archive.Open(path, token);
-        display(Decode(archive.PosterBytes));
+        using var input = LivpReader.IsLivp(path) ? File.OpenRead(path) : null;
+        using var archive = input == null ? Archive.Open(path, token) : null;
+        var livp = input != null ? new LivpReader(input) : null;
+        if (livp != null)
+        {
+            movieExtension = livp.MovieExtension;
+            using var photo = new MemoryStream(livp.ReadPhoto(token), writable: false);
+            display(Imaging.StillImage.Decode(photo, token));
+        }
+        else display(Decode(archive!.PosterBytes));
         token.ThrowIfCancellationRequested();
         var security = new DirectorySecurity();
         security.SetAccessRuleProtection(true, false);
@@ -39,7 +48,8 @@ internal sealed class Preview : IAsyncDisposable
         dir.Create(security);
         folder = dir;
         using var movie = File.Open(MoviePath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
-        archive.VerifyOriginals(Stream.Null, movie, token);
+        if (livp != null) livp.ReadMovie(movie, token);
+        else archive!.VerifyOriginals(Stream.Null, movie, token);
         token.ThrowIfCancellationRequested();
         Rotation = new MovieInfo(movie).ReadRotation();
     }

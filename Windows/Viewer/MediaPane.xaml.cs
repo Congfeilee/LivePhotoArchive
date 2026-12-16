@@ -49,7 +49,7 @@ public partial class MediaPane : UserControl
         Status.Text = "正在读取归档…";
         selection = new CancellationTokenSource();
         string extension = Path.GetExtension(path).ToLowerInvariant();
-        if (extension is ".livepa") Track(LoadAsync(path, selection.Token));
+        if (extension is ".livepa" or ".livp") Track(LoadAsync(path, selection.Token));
         else Track(LoadOriginal(path, paired, extension, selection.Token));
     }
 
@@ -67,7 +67,7 @@ public partial class MediaPane : UserControl
             token.ThrowIfCancellationRequested();
             active = next;
             next = null;
-            Status.Text = "原片校验通过，正在准备视频…";
+            Status.Text = LivpReader.IsLivp(path) ? "LIVP 资源校验通过，正在准备视频…" : "原片校验通过，正在准备视频…";
             Mount(active.MoviePath, active.Rotation);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -80,7 +80,7 @@ public partial class MediaPane : UserControl
             Status.Text = ex switch
             {
                 EndOfStreamException => "归档内容不完整。",
-                FileFormatException or NotSupportedException => "无法解码封面或视频，请检查文件格式。",
+                FileFormatException or NotSupportedException => "无法解码封面或视频，请检查文件格式和 HEIF / HEVC 扩展。",
                 UnauthorizedAccessException => "没有读取文件或写入临时目录的权限。",
                 _ => ex.Message
             };

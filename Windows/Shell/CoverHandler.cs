@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Drawing.Drawing2D;
@@ -20,7 +21,20 @@ public sealed class CoverHandler : IInitializeWithStream, IThumbnailProvider, IP
     {
         if (cover != null) throw new InvalidOperationException();
         using var input = new BufferedStream(new ReadOnlyStream(stream), 32768);
-        using var bytes = new MemoryStream(Archive.ReadPoster(input), writable: false);
+        using var bytes = new MemoryStream(Archive.ReadShellImage(input, out bool livp), writable: false);
+        if (livp)
+        {
+            var still = Imaging.StillImage.Decode(bytes, default);
+            var converted = new System.Windows.Media.Imaging.FormatConvertedBitmap(still,
+                System.Windows.Media.PixelFormats.Bgra32, null, 0);
+            using var bitmap = new Bitmap(converted.PixelWidth, converted.PixelHeight, PixelFormat.Format32bppArgb);
+            var data = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.WriteOnly, bitmap.PixelFormat);
+            try { converted.CopyPixels(System.Windows.Int32Rect.Empty, data.Scan0, data.Stride * data.Height, data.Stride); }
+            finally { bitmap.UnlockBits(data); }
+            cover = new Bitmap(bitmap);
+            Server.LastUse = Compatibility.Milliseconds;
+            return;
+        }
         using var decoder = Image.FromStream(bytes, false, false);
         if (!decoder.RawFormat.Equals(ImageFormat.Jpeg) || decoder.Width is < 1 or > 2048 || decoder.Height is < 1 or > 2048)
             throw new InvalidDataException("归档封面尺寸或格式不正确。");

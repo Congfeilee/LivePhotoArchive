@@ -78,21 +78,41 @@ internal static class Program
         Application.OleRequired();
         var path = Path.GetFullPath(args[0]);
         if (args.Length == 1) { Run(path, true); return; }
+        if (args.Length == 2 && args[1] == "--photo")
+        {
+            var thumb = (IThumbnailProvider)Open(Server.Thumbnail, path, true);
+            thumb.GetThumbnail(256, out var handle, out uint alpha);
+            try
+            {
+                using var image = Image.FromHbitmap(handle);
+                Check(Math.Max(image.Width, image.Height) == 256 && Math.Min(image.Width, image.Height) > 0 && alpha == 1,
+                    "full-size LIVP image scaled for Shell");
+            }
+            finally { DeleteObject(handle); }
+            return;
+        }
         if (args.Length < 3) throw new ArgumentException("Provide both the main and upgrade build directories");
         var extension = ".lpatest" + Guid.NewGuid().ToString("N");
         string folder = Path.GetFullPath(args[1]);
-        var setup = new ExplorerIntegration(folder, extension);
+        var livp = extension + "pair";
+        var setup = new ExplorerIntegration(folder, extension, livp);
         if (setup.Location != null) throw new Exception("Existing configuration; test skipped");
         string file = Path.Combine(Path.GetTempPath(), "fixture" + extension);
         string key = @"Software\Classes\" + extension;
         var user = Registry.CurrentUser;
+        string livpKey = @"Software\Classes\" + livp;
+        string existing = livpKey + @"\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}";
         File.Copy(path, file);
         try
         {
             using (var k = user.CreateSubKey(key)) k.SetValue("", "Other.Application");
+            using (var k = user.CreateSubKey(existing)) k.SetValue("", "Vendor.Thumbnail");
             setup.Apply(true);
-            Check(setup.Here, "first install");
-            var upgrade = new ExplorerIntegration(Path.GetFullPath(args[2]), extension);
+            Check(setup.Here && setup.LivpConflict, "first install reports existing LIVP handler");
+            using (var k = user.OpenSubKey(existing)) Check(k?.GetValue("") as string == "Vendor.Thumbnail", "third-party LIVP thumbnail preserved");
+            using (var k = user.OpenSubKey(livpKey + @"\ShellEx\{8895B1C6-B41F-4C1C-A562-0D564250836F}"))
+                Check(k?.GetValue("") as string == Server.Preview.ToString("B").ToUpperInvariant(), "independent LIVP preview enabled");
+            var upgrade = new ExplorerIntegration(Path.GetFullPath(args[2]), extension, livp);
             upgrade.Apply(true);
             Check(upgrade.Here && !setup.Here, "upgrade switches installation");
             upgrade.Apply(true);
@@ -130,6 +150,7 @@ internal static class Program
             Check(rejected, "damaged poster refused");
             using (var k = user.CreateSubKey(key + @"\ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}")) k.SetValue("", "Replacement");
             setup.Apply(false);
+            using (var k = user.OpenSubKey(existing)) Check(k?.GetValue("") as string == "Vendor.Thumbnail", "uninstall preserves existing LIVP handler");
             using (var k = user.OpenSubKey(key))
                 Check(setup.Location == null && (string?)k?.GetValue("") == "Other.Application" &&
                       k.OpenSubKey(@"ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}")?.GetValue("") as string == "Replacement",
@@ -141,8 +162,9 @@ internal static class Program
         }
         finally
         {
-            if (setup.Location is { } current) new ExplorerIntegration(current, extension).Apply(false);
+            if (setup.Location is { } current) new ExplorerIntegration(current, extension, livp).Apply(false);
             user.DeleteSubKeyTree(key, false);
+            user.DeleteSubKeyTree(livpKey, false);
             File.Delete(file);
         }
     }

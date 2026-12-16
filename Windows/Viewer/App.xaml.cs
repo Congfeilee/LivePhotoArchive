@@ -19,7 +19,12 @@ public partial class App : System.Windows.Application
         if (e.Args is ["--check-runtime"]) { Shutdown(42); return; }
         if (e.Args is ["--register-explorer"])
         {
-            try { new Integration.ExplorerIntegration(AppContext.BaseDirectory).Apply(true); Shutdown(0); }
+            try
+            {
+                var integration = new Integration.ExplorerIntegration(AppContext.BaseDirectory);
+                integration.Apply(true);
+                Shutdown(integration.LivpConflict ? 2 : 0);
+            }
             catch (Exception) { Shutdown(1); }
             return;
         }

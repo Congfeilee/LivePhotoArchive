@@ -8,7 +8,7 @@ namespace LivePhotoArchive.Setup
 {
     internal static class Payload
     {
-        internal const string Name = "LivePhotoArchive Lite 0.5.0";
+        internal const string Name = "LivePhotoArchive Lite 0.6.1";
         internal static string Install(string parent)
         {
             if (Prerequisites.Runtime(Prerequisites.RuntimeRoot()) != Status.Available)

@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 namespace LivePhotoArchive.Integration;
 
 // Only the current user's opt-in handlers and Open With candidate. No default verb on an extension.
-internal sealed class ExplorerIntegration(string folder, string extension = ".livepa")
+internal sealed class ExplorerIntegration(string folder, string extension = ".livepa", string livp = ".livp")
 {
     private const string Thumb = "{2318BAD5-9332-4A66-89C9-01E6C671A650}";
     private const string Preview = "{3654A7AC-5304-4DCC-B330-D6787140B978}";
@@ -25,6 +25,7 @@ internal sealed class ExplorerIntegration(string folder, string extension = ".li
     }
     internal string? Location => Read(State, "Location");
     internal bool Here => string.Equals(Location, folder, StringComparison.OrdinalIgnoreCase);
+    internal bool LivpConflict { get; private set; }
     private record Value(string Path, string Name, string Text);
     private List<Value> Plan(string root)
     {
@@ -52,6 +53,10 @@ internal sealed class ExplorerIntegration(string folder, string extension = ".li
             plan.Add(new(Classes + association + ThumbKey, "", Thumb));
             plan.Add(new(Classes + association + PreviewKey, "", Preview));
         }
+        plan.Add(new(Classes + livp + @"\OpenWithProgids", ProgId, ""));
+        plan.Add(new(Classes + livp + @"\DefaultIcon", "", $"\"{exe}\",0"));
+        plan.Add(new(Classes + livp + ThumbKey, "", Thumb));
+        plan.Add(new(Classes + livp + PreviewKey, "", Preview));
         plan.Add(new(State, "Location", root));
         return plan;
     }
@@ -64,6 +69,7 @@ internal sealed class ExplorerIntegration(string folder, string extension = ".li
     }
     private void Change(bool enable)
     {
+        LivpConflict = false;
         string? old = Location;
         if (!enable && old == null) return;
         if (!enable && !Here) throw new IOException("请从已启用集成的版本中移除。");
@@ -87,7 +93,15 @@ internal sealed class ExplorerIntegration(string folder, string extension = ".li
                 {
                     using var merged = item.Path.StartsWith(Classes) ? Registry.ClassesRoot.OpenSubKey(item.Path[Classes.Length..]) : null;
                     if (value != null || merged?.GetValue(item.Name) != null)
+                    {
+                        // A third-party LIVP icon/handler must not block independent LivePA registration.
+                        if (item.Path.StartsWith(Classes + livp + "\\", StringComparison.OrdinalIgnoreCase))
+                        {
+                            LivpConflict = true;
+                            continue;
+                        }
                         throw new IOException("已存在其他应用的注册信息，未覆盖。\n" + item.Path);
+                    }
                 }
                 if (!enable && !owned) continue;
                 if (enable && Equals(value, item.Text)) continue;

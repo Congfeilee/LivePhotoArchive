@@ -137,7 +137,8 @@ namespace LivePhotoArchive.Setup
                     var location = Microsoft.Win32.Registry.GetValue(
                         @"HKEY_CURRENT_USER\Software\LivePhotoArchive\Explorer", "Location", null) as string;
                     Verify(location != null && location.TrimEnd('\\') == form.LocationBox.Text, "Automatic Explorer registration in a clean VM");
-                    using (var extension = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Classes\.livepa"))
+                    foreach (var suffix in new[] { ".livepa", ".livp" })
+                    using (var extension = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Classes\" + suffix))
                     {
                         Verify(extension.OpenSubKey("DefaultIcon").GetValue("").ToString() ==
                             "\"" + Path.Combine(location, "LivePhotoArchive.exe") + "\",0", "Installed document icon");

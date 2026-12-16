@@ -5,11 +5,11 @@ using MetadataExtractor.Formats.QuickTime;
 
 namespace LivePhotoArchive.Core;
 
-public sealed record MediaCandidate(string Path, string RelativePath, string Kind, string? ContentIdentifier, string Note);
+public sealed record MediaCandidate(string Path, string RelativePath, string Kind, string? ContentIdentifier, string Note, LivpInfo? Livp = null);
 public sealed record PairCandidate(MediaCandidate Photo, MediaCandidate Video, string ContentIdentifier);
 public sealed record ScanResult(string Root, IReadOnlyList<MediaCandidate> Files, IReadOnlyList<PairCandidate> Pairs,
     IReadOnlyList<string> Warnings, int IgnoredCount, int SkippedFolders);
-public sealed record OperationEntry(string[] Sources, string[] Outputs, string Action, string? Error);
+public sealed record OperationEntry(string[] Sources, string[] Outputs, string Action, string? Error, string? Verification = null);
 public sealed record OperationReport(int Version, DateTimeOffset StartedAt, string Mode, string InputRoot,
     string OutputRoot, string[] Warnings, OperationEntry[] Entries, bool Cancelled);
 
@@ -72,29 +72,25 @@ public static class BatchEngine
             token.ThrowIfCancellationRequested(); var ext = Path.GetExtension(path);
             string kind = Images.Contains(ext) ? "photo" : Movies.Contains(ext) ? "video" : "other";
             string? id = null; string note = "";
-            if (kind is "photo" or "video")
+            if (LivpReader.IsLivp(path))
             {
+                var relative = Relative(path, root);
                 try
                 {
-                    var dirs = ImageMetadataReader.ReadMetadata(path);
-                    if (kind == "photo")
-                    {
-                        var apple = dirs.FirstOrDefault(d => d.Name == "Apple Makernote");
-                        id = apple?.GetDescription(17)?.Trim().ToUpperInvariant();
-                        if (string.IsNullOrWhiteSpace(id)) note = "缺少 Apple MakerNote key 17，作为未配对文件保留。";
-                    }
-                    else
-                    {
-                        var videoTrack = dirs.OfType<QuickTimeTrackHeaderDirectory>().Any(d =>
-                            d.GetDouble(10) > 0 && d.GetDouble(11) > 0);
-                        var metadata = dirs.FirstOrDefault(d => d.Name == "QuickTime Metadata Header");
-                        id = metadata?.GetDescription(31)?.Trim().ToUpperInvariant();
-                        if (!videoTrack) { id = null; note = "未检测到可确认的视频轨道。"; }
-                        else if (id == null) note = "缺少 QuickTime content identifier，作为未配对文件保留。";
-                        else if (!HasStillImageTime(path)) { id = null; note = "缺少可确认的 still-image-time 元数据，作为未配对文件保留。"; }
-                    }
-                    if (id != null && (id.Length != 36 || !Guid.TryParse(id, out _))) { id = null; note = "实况内容标识格式异常，作为未配对文件保留。"; }
+                    using var pair = LivpReader.Validate(path, token);
+                    candidates.Add(new(path, relative, "livp", pair.Info.Identifier, "LIVP · 元数据验证通过", pair.Info));
                 }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    note = "LIVP 原样保留：" + ex.Message;
+                    warnings.Add($"{relative}：{note}");
+                    candidates.Add(new(path, relative, "other", null, note));
+                }
+                continue;
+            }
+            if (kind is "photo" or "video")
+            {
+                try { (id, note) = ReadMetadata(path, kind); }
                 catch (Exception ex) when (ex is ImageProcessingException or InvalidDataException or MetadataException
                     or IOException or UnauthorizedAccessException or ArgumentException)
                 {
@@ -108,7 +104,7 @@ public static class BatchEngine
             candidates.Add(new(path, Relative(path, root), kind, id, note));
         }
         // Identifiers are normalized above. Each AirDrop folder is an independent pairing scope.
-        var groups = candidates.Where(c => c.ContentIdentifier != null)
+        var groups = candidates.Where(c => c.ContentIdentifier != null && c.Livp == null)
             .GroupBy(c => (Folder: Path.GetDirectoryName(c.Path)!, Id: c.ContentIdentifier!));
         var pairs = new List<PairCandidate>();
         foreach (var group in groups)
@@ -118,6 +114,30 @@ public static class BatchEngine
             else warnings.Add($"目录 {Relative(group.Key.Folder, root)} 中的内容标识 {group.Key.Id} 不是唯一的一照片一视频组合，相关文件均保留为独立原件。");
         }
         return new(root, candidates, pairs, warnings, ignored, skippedFolders);
+    }
+
+    internal static (string? Id, string Note) ReadMetadata(string path, string kind)
+    {
+        string? id; string note = "";
+        var dirs = ImageMetadataReader.ReadMetadata(path);
+        if (kind == "photo")
+        {
+            var apple = dirs.FirstOrDefault(d => d.Name == "Apple Makernote");
+            id = apple?.GetDescription(17)?.Trim().ToUpperInvariant();
+            if (string.IsNullOrWhiteSpace(id)) note = "缺少 Apple MakerNote key 17，作为未配对文件保留。";
+        }
+        else
+        {
+            var videoTrack = dirs.OfType<QuickTimeTrackHeaderDirectory>().Any(d =>
+                d.GetDouble(10) > 0 && d.GetDouble(11) > 0);
+            var metadata = dirs.FirstOrDefault(d => d.Name == "QuickTime Metadata Header");
+            id = metadata?.GetDescription(31)?.Trim().ToUpperInvariant();
+            if (!videoTrack) { id = null; note = "未检测到可确认的视频轨道。"; }
+            else if (id == null) note = "缺少 QuickTime content identifier，作为未配对文件保留。";
+            else if (!HasStillImageTime(path)) { id = null; note = "缺少可确认的 still-image-time 元数据，作为未配对文件保留。"; }
+        }
+        if (id != null && (id.Length != 36 || !Guid.TryParse(id, out _))) { id = null; note = "实况内容标识格式异常，作为未配对文件保留。"; }
+        return (id, note);
     }
 
     private static bool IsAppleDouble(string path, string name)

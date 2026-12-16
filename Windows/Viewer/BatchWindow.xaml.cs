@@ -90,7 +90,9 @@ public partial class BatchWindow : Window
             try
             {
                 await Task.Run(() => RunOperation(current, output, mode, layout, token, entries, ReportProgress), token);
-                SetStatus($"处理结束，{entries.Count(x => x.Error == null)} 项成功，{entries.Count(x => x.Error != null)} 项失败。" + FolderSummary(current));
+                int kept = entries.Count(x => x.Action == "preserved");
+                string notice = kept == 0 ? "" : $"{kept} 项原样保留，原因见操作记录。";
+                SetStatus($"处理结束，{entries.Count(x => x.Error == null)} 项成功，{entries.Count(x => x.Action == "failed")} 项失败。" + notice + FolderSummary(current));
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) { entries.Add(new([], [], "failed", ex.Message)); throw; }
@@ -118,8 +120,9 @@ public partial class BatchWindow : Window
     private static string FolderSummary(ScanResult scan) => scan.SkippedFolders == 0
         ? "" : $" 未进入 {scan.SkippedFolders} 个子文件夹。";
 
-    private static void RunOperation(ScanResult current, string output, string mode, RestoreLayout layout,
-        CancellationToken token, List<OperationEntry> entries, Action<int, int> reportProgress)
+    internal static void RunOperation(ScanResult current, string output, string mode, RestoreLayout layout,
+        CancellationToken token, List<OperationEntry> entries, Action<int, int> reportProgress,
+        Func<string, CancellationToken, byte[]>? livpPoster = null)
     {
         token.ThrowIfCancellationRequested();
         Directory.CreateDirectory(output);
@@ -162,7 +165,11 @@ public partial class BatchWindow : Window
             token.ThrowIfCancellationRequested();
             try
             {
-                if (mode == "restore" && IsArchive(item.Path))
+                if (LivpReader.IsLivp(item.Path))
+                {
+                    ProcessLivp(item, output, mode, layout, token, entries, livpPoster ?? CreatePoster);
+                }
+                else if (mode == "restore" && IsArchive(item.Path))
                 {
                     string[] made;
                     try { made = ArchiveRestorer.Restore(item.Path, output, layout, token); }
@@ -192,6 +199,35 @@ public partial class BatchWindow : Window
             catch (Exception ex) { entries.Add(new([item.RelativePath], [], "failed", ex.Message)); }
             done++; reportProgress(done, total);
         }
+    }
+
+    private static void ProcessLivp(MediaCandidate item, string output, string mode, RestoreLayout layout,
+        CancellationToken token, List<OperationEntry> entries, Func<string, CancellationToken, byte[]> createPoster)
+    {
+        bool camera = mode == "restore" && layout == RestoreLayout.Camera;
+        void Preserve(string reason)
+        {
+            string copy = CopyUnique(item.Path, camera ? Path.Combine(output, "Preserved") : output, token);
+            entries.Add(new([item.RelativePath], [BatchEngine.Relative(copy, output)], "preserved", reason));
+        }
+        if (item.Livp == null) { Preserve(item.Note); return; }
+        // Re-open and compare the entire container. A changed source must not produce any output.
+        using var pair = LivpReader.Validate(item.Path, token, item.Livp);
+        string[] made;
+        if (mode == "pack")
+        {
+            byte[] poster;
+            try { poster = createPoster(pair.Media.Photo.Path, token); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Preserve("无法生成 LIVP 封面，已保留原包。请检查 HEIF 图像扩展。" + ex.Message);
+                return;
+            }
+            made = [ArchiveWriter.ConvertLivp(pair, item.Path, output, poster, token)];
+        }
+        else made = ArchiveRestorer.RestoreLivp(pair, output, layout, token);
+        entries.Add(new([item.RelativePath], made.Select(p => BatchEngine.Relative(p, output)).ToArray(),
+            mode == "pack" ? "packed" : "restored", null, "LIVP 元数据验证通过"));
     }
 
     private static string CopyUnique(string source, string output, CancellationToken token)
@@ -236,17 +272,7 @@ public partial class BatchWindow : Window
     {
         token.ThrowIfCancellationRequested();
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-        if (decoder.Frames.Count == 0) throw new InvalidDataException("Windows 图片解码器无法读取封面原图。");
-        var frame = decoder.Frames[0];
-        if (frame.PixelWidth <= 0 || frame.PixelHeight <= 0 || (long)frame.PixelWidth * frame.PixelHeight > 100_000_000)
-            throw new InvalidDataException("图片尺寸超出封面处理上限。");
-        double scale = Math.Min(1d, 2048d / Math.Max(frame.PixelWidth, frame.PixelHeight));
-        BitmapSource image = scale < 1 ? new TransformedBitmap(frame, new ScaleTransform(scale, scale)) : frame;
-        token.ThrowIfCancellationRequested();
-        var frozen = new WriteableBitmap(image);
-        frozen.Freeze();
-        return frozen;
+        return Imaging.StillImage.Decode(stream, token);
     }
 
     internal static byte[] CreatePoster(string path, CancellationToken token)

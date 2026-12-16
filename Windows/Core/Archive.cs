@@ -29,10 +29,18 @@ public sealed class Archive : IDisposable
     // The shell supplies a seekable IStream. Borrow it only while reading the container and poster.
     public static byte[] ReadPoster(Stream stream) => new Archive(stream, default).PosterBytes;
 
-    private Archive(Stream stream, CancellationToken token)
+    public static byte[] ReadShellImage(Stream stream, out bool isLivp)
+    {
+        var directory = StoredZip.Read(stream, livp: null);
+        isLivp = directory.Count == 2;
+        return isLivp ? new LivpReader(stream, directory).ReadPhoto(default)
+                      : new Archive(stream, default, directory).PosterBytes;
+    }
+
+    private Archive(Stream stream, CancellationToken token, Dictionary<string, Entry>? directory = null)
     {
         file = stream;
-        entries = StoredZip.Read(file);
+        entries = directory ?? StoredZip.Read(file);
         var bytes = ReadSmall(Manifest, 1024 * 1024, token);
         try
         {

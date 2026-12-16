@@ -22,6 +22,8 @@ internal static partial class Tests
     static int Main(string[] args)
     {
         if (args.Length == 0) throw new ArgumentException("Tests <handoff/fixtures> [media-directory]");
+        if (args.Length >= 2 && args[0] == "--livp-test") return RunLivpTests(args);
+        if (args.Length == 4 && args[0] == "--livp-interop") return Interop(args);
         if (args.Length == 3 && args[0] is "--pack-test" or "--restore-test")
         {
             try

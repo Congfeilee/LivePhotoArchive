@@ -15,9 +15,9 @@ public partial class BatchWindow
     {
         public string Name => File.RelativePath;
         public string Kind => Video != null ? "实况照片" : IsArchive(File.Path) ? "存档" :
-            File.Kind switch { "photo" => "照片", "video" => "视频", _ => "其他文件" };
-        public string Glyph => Kind switch { "实况照片" => "\uE7B3", "存档" => "\uE7B8", "照片" => "\uEB9F", "视频" => "\uE714", _ => "\uE8A5" };
-        public string Ink => Video != null ? "#0877E6" : "#687788";
+            File.Kind switch { "livp" => "LIVP", "photo" => "照片", "video" => "视频", _ => "其他文件" };
+        public string Glyph => Kind switch { "实况照片" or "LIVP" => "\uE7B3", "存档" => "\uE7B8", "照片" => "\uEB9F", "视频" => "\uE714", _ => "\uE8A5" };
+        public string Ink => Video != null || File.Livp != null ? "#0877E6" : "#687788";
         public string Note => Video != null ? "唯一标识配对 · " + Video.RelativePath :
             IsArchive(File.Path) ? "实况照片归档" : string.IsNullOrEmpty(File.Note) ? "保留原件" : File.Note;
         public string Summary => Kind + " · " + Note;
@@ -121,7 +121,7 @@ public partial class BatchWindow
         Warnings.Header = $"{result.Warnings.Count} 条检查提示，无法确定的文件按原件保留";
         WarningText.Text = string.Join(Environment.NewLine, result.Warnings);
         FilterRows();
-        SetStatus($"扫描完成，{result.Files.Count} 个文件，{result.Pairs.Count} 组实况照片，忽略 {result.IgnoredCount} 项辅助文件或链接。" + FolderSummary(result) + " 其他普通文件也会复制。");
+        SetStatus($"扫描完成，{result.Files.Count} 个文件，{result.Pairs.Count + result.Files.Count(f => f.Livp != null)} 组实况照片，忽略 {result.IgnoredCount} 项辅助文件或链接。" + FolderSummary(result) + " 其他普通文件也会复制。");
     }
     private void FilterChanged(object sender, TextChangedEventArgs e) => FilterRows();
     private void FilterRows()
@@ -168,6 +168,13 @@ public partial class BatchWindow
             restore && LayoutBox.SelectedIndex == 1 && (IsArchive(name) || row.File.Kind is "photo" or "video") ? "DCIM/100CANON/IMG_####" :
             restore && IsArchive(name) ? "同名照片 + 视频（按归档记录）" :
             restore && row.Video != null ? name + " + " + Path.GetFileName(row.Video.Path) : name;
+        if (row.File.Livp is { } info)
+        {
+            string stem = ArchiveRestorer.FlatStem(info.PhotoName, info.VideoName);
+            result = !restore ? Path.ChangeExtension(name, ".livepa") : LayoutBox.SelectedIndex == 1 ? "DCIM/100CANON/IMG_####" :
+                stem + Path.GetExtension(info.PhotoName) + " + " + stem + Path.GetExtension(info.VideoName);
+        }
+        else if (restore && LayoutBox.SelectedIndex == 1 && LivpReader.IsLivp(name)) result = "Preserved/" + name;
         OutputPreview.Text = "输出预览    " + result;
     }
 
@@ -177,7 +184,7 @@ public partial class BatchWindow
     {
         var view = (System.Windows.Controls.Image)sender;
         view.Source = null;
-        if (!view.IsLoaded || view.DataContext is not Row row || (row.File.Kind != "photo" && !IsArchive(row.Name))) return;
+        if (!view.IsLoaded || view.DataContext is not Row row || (row.File.Kind != "photo" && !IsArchive(row.Name) && !LivpReader.IsLivp(row.Name))) return;
         await ThumbnailSlots.WaitAsync();
         try
         {
@@ -185,6 +192,11 @@ public partial class BatchWindow
             var bitmap = await Task.Run(() =>
             {
                 using var file = File.OpenRead(row.File.Path);
+                if (LivpReader.IsLivp(row.Name))
+                {
+                    using var photo = new MemoryStream(new LivpReader(file).ReadPhoto(default), writable: false);
+                    return Imaging.StillImage.Decode(photo, default, 132);
+                }
                 using Stream source = IsArchive(row.Name) ? new MemoryStream(Archive.ReadPoster(file)) : file;
                 var image = new System.Windows.Media.Imaging.BitmapImage();
                 image.BeginInit();
@@ -266,13 +278,14 @@ public partial class BatchWindow
             var integration = new Integration.ExplorerIntegration(AppContext.BaseDirectory);
             bool enable = !integration.Here;
             string prompt = enable
-                ? "为当前用户启用 .livepa 缩略图、预览窗格（Alt+P）和“打开方式”选项？\n\n保留默认应用。启用后请保留此程序文件夹。"
-                : "当前版本已启用集成。要移除 .livepa 缩略图、预览窗格和“打开方式”选项吗？\n\n归档、原件和查看器都会保留。";
+                ? "为当前用户启用 .livepa 和 .livp 缩略图、预览窗格（Alt+P）和“打开方式”选项？\n\n保留默认应用。启用后请保留此程序文件夹。"
+                : "当前版本已启用集成。要移除 .livepa 和 .livp 缩略图、预览窗格和“打开方式”选项吗？\n\n归档、原件和查看器都会保留。";
             if (enable && integration.Location is { } old) prompt += "\n\n将替换旧版本的集成位置：\n" + old;
             if (System.Windows.MessageBox.Show(this, prompt, title, MessageBoxButton.YesNo, MessageBoxImage.Question,
                     MessageBoxResult.No) != MessageBoxResult.Yes) return;
             integration.Apply(enable);
-            System.Windows.MessageBox.Show(this, (enable ? "已启用。" : "已移除。") + "请重新打开资源管理器窗口。已缓存的缩略图可能暂时保留。", title);
+            string notice = integration.LivpConflict ? "保留了其他应用的 LIVP 注册项，部分预览可能由其他应用提供。" : "";
+            System.Windows.MessageBox.Show(this, (enable ? "已启用。" : "已移除。") + notice + "请重新打开资源管理器窗口。已缓存的缩略图可能暂时保留。", title);
         }
         catch (Exception ex) { System.Windows.MessageBox.Show(this, ex.Message, title); }
     }

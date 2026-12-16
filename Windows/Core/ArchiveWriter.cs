@@ -15,18 +15,25 @@ public static class ArchiveWriter
     private sealed record Manifest(string ContentIdentifier, string Format, string PosterEntry, Item[] Resources, int Version);
 
     public static string Create(PairCandidate pair, string outputDirectory, byte[] posterJpeg, CancellationToken token = default)
+        => Write(pair, outputDirectory, posterJpeg, token, null, null);
+
+    public static string ConvertLivp(LivpPair pair, string source, string outputDirectory, byte[] posterJpeg, CancellationToken token)
+        => Write(pair.Media, outputDirectory, posterJpeg, token, source, pair.Info);
+
+    private static string Write(PairCandidate pair, string outputDirectory, byte[] posterJpeg, CancellationToken token,
+        string? source, LivpInfo? livp)
     {
         if (posterJpeg.Length < 3 || posterJpeg[0] != 0xff || posterJpeg[1] != 0xd8 || posterJpeg[2] != 0xff)
             throw new InvalidDataException("封面必须是 JPEG。");
         string targetDir = Path.GetFullPath(outputDirectory);
         System.IO.Directory.CreateDirectory(targetDir);
-        string baseName = SafeBase(Path.GetFileNameWithoutExtension(pair.Photo.Path));
+        string baseName = SafeBase(Path.GetFileNameWithoutExtension(source ?? pair.Photo.Path));
         string target = Path.Combine(targetDir, baseName + ".livepa");
-        for (int suffix = 2; File.Exists(target); suffix++) target = Path.Combine(targetDir, $"{baseName} ({suffix}).livepa");
+        for (int suffix = 2; File.Exists(target) || Directory.Exists(target); suffix++) target = Path.Combine(targetDir, $"{baseName} ({suffix}).livepa");
         var photo = Measure(pair.Photo.Path, token); var video = Measure(pair.Video.Path, token);
         var items = new[] {
-            new Item("photo", "originals/photo" + Path.GetExtension(pair.Photo.Path), Path.GetFileName(pair.Photo.Path), pair.Photo.RelativePath, photo.Size, photo.Hash),
-            new Item("video", "originals/video" + Path.GetExtension(pair.Video.Path), Path.GetFileName(pair.Video.Path), pair.Video.RelativePath, video.Size, video.Hash)
+            new Item("photo", "originals/photo" + Path.GetExtension(pair.Photo.Path), livp?.PhotoName ?? Path.GetFileName(pair.Photo.Path), pair.Photo.RelativePath, photo.Size, photo.Hash),
+            new Item("video", "originals/video" + Path.GetExtension(pair.Video.Path), livp?.VideoName ?? Path.GetFileName(pair.Video.Path), pair.Video.RelativePath, video.Size, video.Hash)
         };
         if (photo.Size >= uint.MaxValue || video.Size >= uint.MaxValue || photo.Size + video.Size + posterJpeg.LongLength + 1_048_576L + 4096 >= uint.MaxValue) throw new InvalidDataException("v1 归档必须严格小于 4 GiB。");
         byte[] manifest = JsonSerializer.SerializeToUtf8Bytes(new Manifest(pair.ContentIdentifier, "LivePhotoArchive", "preview/poster.jpg", items, 1), new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase });

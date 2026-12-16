@@ -111,7 +111,7 @@
     <Button DockPanel.Dock="Right" Click="ConfigureExplorer" Content="资源管理器集成…" Padding="10,5" FontSize="12" Background="Transparent" BorderBrush="Transparent" Foreground="{StaticResource Dim}"/>
     <Button x:Name="OutputButton" DockPanel.Dock="Right" Visibility="Collapsed" Content="打开输出文件夹" Click="OpenOutput" Padding="10,5" FontSize="12" Margin="0,0,8,0"/>
     <Button x:Name="ReportButton" DockPanel.Dock="Right" Visibility="Collapsed" Content="查看操作记录" Click="OpenReport" Padding="10,5" FontSize="12" Margin="0,0,8,0"/>
-    <TextBlock x:Name="StatusText" Text="选择一个文件夹，扫描原始照片、视频或 .livepa 存档" FontSize="12" Foreground="#4A525C" VerticalAlignment="Center" TextWrapping="Wrap" MaxHeight="40" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+    <TextBlock x:Name="StatusText" Text="选择一个文件夹，扫描原始照片、视频、.livepa 或 .livp" FontSize="12" Foreground="#4A525C" VerticalAlignment="Center" TextWrapping="Wrap" MaxHeight="40" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
    </DockPanel>
   </Grid>
  </Grid>

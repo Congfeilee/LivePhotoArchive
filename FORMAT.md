@@ -63,11 +63,11 @@ Windows 客户端可以使用标准 ZIP 和 JSON 库解析相同结构，先呈�
 
 ## LIVP 读取兼容
 
-从 macOS 0.6.1 起，本项目为第三方 `.livp` 单独提供读取器，不改变 LivePA v1。不能通过改后缀互转。以下为本项目实现范围，并非统一的 LIVP 标准。
+从 0.6.1 起，macOS 和 Windows 均提供独立的第三方 `.livp` 读取器，不改变 LivePA v1。不能通过改后缀互转。以下为本项目实现范围，并非统一的 LIVP 标准。
 
 - 仅识别单卷经典 ZIP，根目录恰好两个普通资源，文件名采用 UTF-8，按最后一段扩展名识别 JPEG/JPG/HEIC/HEIF 和 MOV/MP4，不依赖文件名匹配或排列顺序。支持 STORE 和原始 DEFLATE 流；不接受加密、数据描述符或 ZIP64。解压上限为照片 64 MiB、视频 512 MiB。
 - 参考 [2livp 的 ZIP 注释生成实现](https://github.com/LetMeFly666/2livp/blob/9f7eb0d9380cb7428ca953403aada2ff7fa55662/livp_maker.py#L154-L184)，部分样本在 ZIP 注释中用十六进制表示类型、偏移、长度及结尾的 `1000LIVP`。允许没有注释，不使用注释里的偏移寻址。按 ZIP 中央目录和本地头读取，限制解压长度并验证 CRC32。缩略图只取照片。
-- 原件关联独立验证：检查照片和视频的 Apple 内容标识，再用 [PHLivePhoto](https://developer.apple.com/documentation/photos/phlivephoto) 加载。预览本身不证明可导回。通过验证才可直接还原或重新封装为带清单、SHA-256 和封面的 `.livepa`。清单记录包内原名，不保存临时解包路径。平铺导出时对 `IMG_0001.JPG.jpeg` 和 `IMG_0001.JPG.mov` 使用共同主名 `IMG_0001`。相机模式将 JPEG 用 `.JPG` 后缀写出。
+- 原件关联独立验证：检查照片和视频的 Apple 内容标识，macOS 再用 [PHLivePhoto](https://developer.apple.com/documentation/photos/phlivephoto) 加载。Windows 验证 MakerNote 17、QuickTime 关联标识、视频轨道与 still-image-time 标记，不调用 PhotoKit。预览本身不证明可导回。通过验证才可直接还原或重新封装为带清单、SHA-256 和封面的 `.livepa`。清单记录包内原名，不保存临时解包路径。平铺导出时对 `IMG_0001.JPG.jpeg` 和 `IMG_0001.JPG.mov` 使用共同主名 `IMG_0001`。相机模式将 JPEG 用 `.JPG` 后缀写出。
 - 包含额外资源或无法确认配对时，保留整个源包，不自动猜测配对或补写标识。即使转换成功，保留的也是两份媒体的原始字节，不是整个 LIVP 文件的字节。
 
 ## 版本与互操作

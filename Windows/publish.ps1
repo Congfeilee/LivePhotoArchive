@@ -40,7 +40,7 @@ if ($Lite) {
     }
     $paths = foreach ($file in $files) { (Get-Item -LiteralPath (Join-Path $Output $file)).FullName }
     Compress-Archive -LiteralPath $paths -DestinationPath $payload -Force
-    $setup = Join-Path $Output 'LivePhotoArchive-0.5.0-Lite-Setup-x64.exe'
+    $setup = Join-Path $Output 'LivePhotoArchive-0.6.1-Lite-Setup-x64.exe'
     $common = @('/nologo','/platform:x64','/optimize+','/codepage:65001','/warnaserror+',
         '/r:System.IO.Compression.dll','/r:System.Windows.Forms.dll','/r:System.Drawing.dll',
         "/resource:$payload,app.zip", "/win32manifest:$PSScriptRoot\Setup\setup.manifest",

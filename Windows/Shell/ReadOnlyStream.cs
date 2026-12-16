@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.InteropServices.ComTypes;
 
 namespace LivePhotoArchive.Shell;

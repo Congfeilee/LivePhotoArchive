@@ -15,7 +15,7 @@ public partial class MainWindow : Window
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "打开文件",
-            Filter = "照片、视频与存档|*.livepa;*.heic;*.heif;*.jpg;*.jpeg;*.png;*.tif;*.tiff;*.dng;*.mov;*.mp4;*.m4v|所有文件|*.*",
+            Filter = "照片、视频与存档|*.livepa;*.livp;*.heic;*.heif;*.jpg;*.jpeg;*.png;*.tif;*.tiff;*.dng;*.mov;*.mp4;*.m4v|所有文件|*.*",
             CheckFileExists = true
         };
         return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
